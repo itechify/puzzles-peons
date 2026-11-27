@@ -574,10 +574,10 @@ T.test("v4 -> v5: a v4 save mid-run is unchanged, finishes as a normal run, and 
   local m = Game.init(Util.deepCopy(saved))
   T.eq(m.version, Save.CURRENT)
   T.ok(Save.CURRENT >= 5, "v5 or later (Revision 5 adds v6)")
-  -- Wave 8: the v13 welcome (one Rested run) and the away page's caps marker are the only additions.
+  -- Wave 8: the v13 welcome (#100: all three Rested runs) and the away page's caps marker are the only additions.
   local want = Util.deepCopy(saved.profile)
   want.tutorial.news_caps = true
-  want.adventurerRank.rest = math.min(3 * 8 * 3600, want.adventurerRank.rest + 8 * 3600)
+  want.adventurerRank.rest = 3 * 8 * 3600
   T.eq(m.profile, want, "the profile gains nothing until a Heroic win")
   T.eq(m.run, saved.run, "the run is untouched")
   while m.run do winFloor(m) end

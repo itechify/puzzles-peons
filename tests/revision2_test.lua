@@ -525,10 +525,10 @@ T.test("v2 -> v3: a v2 save mid-run keeps everything, gains contract and medal f
   for k, v in pairs(profileBefore) do
     if k ~= "medals" and k ~= "contract" and k ~= "items" and k ~= "tutorial" and k ~= "adventurerRank" then T.eq(db.profile[k], v, "profile." .. k) end
   end
-  -- Wave 8: the v13 welcome (one Rested run) and the away page's caps marker; the rest of both is as it was.
+  -- Wave 8: the v13 welcome (#100: all three Rested runs) and the away page's caps marker; the rest of both is as it was.
   local tutorial = Util.deepCopy(profileBefore.tutorial); tutorial.news_caps = true
   T.eq(db.profile.tutorial, tutorial, "profile.tutorial")
-  T.eq(db.profile.adventurerRank.rest, math.min(3 * 8 * 3600, (profileBefore.adventurerRank.rest or 0) + 8 * 3600), "one Rested run")
+  T.eq(db.profile.adventurerRank.rest, 3 * 8 * 3600, "a full Rested bar (#100)")
   -- #80: the veteran Feat grant pays materials of the leader's colour (two Feats, three each; it was an Idol each).
   T.eq(db.profile.items, { [ns.Progression.leaderMaterial(db.profile)] = 2 * ns.Feats.MATERIALS }, "the veteran Feat grant")
   -- contracts are open (Westfall was cleared), and the migrated run finishes with all of Revision 2

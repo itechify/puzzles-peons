@@ -203,7 +203,34 @@ save is marked seen at its first Home without the page. The systems it names giv
 
 Wave 8: a save migrated to v13 opens the page on "Level caps rose: 2-star to 30, 3-star to 40, and a new 4-star tier
 reaches 50." (built from `ns.RarityCap`; its Open button goes to Team). A save born on v13 never gets that line. The
-same migration gives the save one Rested run as a welcome back.
+same migration gives the save Rested runs as a welcome back (all three since #100).
+
+### While you were away, wave 10 (#100)
+
+The second whole-game review opened a save the wave 9 build made at Uldaman with the wave 10 build and got no page, no
+toast and no dot: `Onboarding.AWAY` was still `"wave8"`. It is `"wave10"` now, and three lines lead the page, each only
+when it applies to the save:
+
+- Endgame (`Onboarding.ENDGAME`: Zul'Farrak, Maraudon, the Sunken Temple, Blackrock Depths): the ones open and not
+  cleared, and the next locked one with a count of the rest ("Endgame: Zul'Farrak is open. Maraudon and 2 more follow.").
+  With none open: "4 endgame dungeons past Uldaman: ...". None once all four are cleared. These four leave the generic
+  "New dungeons" line. Show points at the first open one (else the first locked one).
+- The Ranking Tournament, until the save has a score (a best, last week's result or a win). Open goes to its panel.
+  While it is locked the line names its gate and has no button.
+- The holidays: how many a year (`#ns.EventOrder`, nine) and the one live now by its full title ("On now: Feast of
+  Winter Veil."), whose Open goes to its panel; on a date with none live, the next one and how many days away ("Next:
+  Lunar Festival, in 28 days."); with no clock, the count alone. It replaces the old event line.
+
+The caps line keeps its own id (`Onboarding.CAPS_AWAY`, wave 8): a save that never saw the wave 8 page (the first review's
+v8 veteran) still leads with it, once. The page that tells it marks `caps_wave10` (Settings' What's new keeps it) and
+`away_wave8` (the next update's page does not lead with it). A save that saw the wave 8 page never gets it again.
+The page holds twelve rows; past ten each row is 34 high instead of 40 so the page fits the window.
+
+Also from the review: Home opens on the frontier for every save, the furthest open chain dungeon not cleared (it was the
+first, so a veteran whose chain gained Ragefire Chasm and the Stockade opened on Elwynn); the Next line's dungeon still
+wins, and zones and the scored dungeon are not the chain. The welcome-back Candle grant (`Rank.repair`, paid while the save
+loads, before there is a clock) is stamped with the time of the first login that has one (`Rank.login`), so the Candle
+tooltip no longer says "latest 14d ago" above it.
 
 ### Assists and team badges (#9, #37)
 
@@ -925,7 +952,7 @@ XP (its boss and first-clear XP included), and spends a Rested charge like any o
 moved down to 60, 70 and 80, each to a rank at or below its old one, so the 11 Candles still spread over about 20 hours.
 
 Every 8 hours logged out earns one Rested run, up to three runs after 24 hours. Shorter absences add up. A save migrated
-to v13 (wave 8) gets one Rested run on its first open, once, on top of what it held.
+to v13 (wave 8) gets all three Rested runs on its first open, once (#100; it was one, on top of what it held).
 The next run that pays XP spends one charge for double Rank EXP and 50% more creature XP, rounded down.
 Camp XP is still 30% of the creature XP paid to the team. The blue section of the Home rank bar shows the
 reserve as a share of its three-run cap, drawn in the space after current EXP. Runs can start at any Rested level.

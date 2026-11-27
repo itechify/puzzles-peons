@@ -10974,8 +10974,10 @@ const awayScenario = (ctx, scale) => {
   qa.check(shown(), 'the first open after the update shows While you were away');
   qa.check(qa.lua1('return PP_NS.LedgerUI.IsShown()') === false, 'the Ledger waits behind it');
   const lines = qa.lua1(`local o = {} for _, r in ipairs(${A}.rows) do if r:IsShown() then o[#o + 1] = r.line.id end end return table.concat(o, ",")`);
-  qa.check(/^dungeons,zones,stages,daily,bounties,feats,ledger,quartermaster$/.test(lines), `its lines (${lines})`);
-  const dungeons = plain(qa.lua1(`return ${A}.rows[1].text:GetText()`));
+  // #100: wave 10's endgame, tournament and holidays lines lead the page.
+  qa.check(/^endgame,tournament,holidays,dungeons,zones,stages,daily,bounties,feats,ledger,quartermaster$/.test(lines), `its lines (${lines})`);
+  const dungeonsRow = qa.lua1(`for i, r in ipairs(${A}.rows) do if r:IsShown() and r.line.id == "dungeons" then return i end end return 1`);
+  const dungeons = plain(qa.lua1(`return ${A}.rows[${dungeonsRow}].text:GetText()`));
   qa.check(/Ragefire Chasm/.test(dungeons) && /The Stockade/.test(dungeons), `the new dungeons are named (${dungeons})`);
   const tall = qa.lua1(`for _, r in ipairs(${A}.rows) do if r:IsShown() and r.text:GetStringHeight() > 2 * PP_NS.Theme.LINE + 2 then return r.text:GetText() end end return ""`);
   qa.check(tall === '', `every line fits its two lines (${plain(tall)})`);
@@ -10985,7 +10987,7 @@ const awayScenario = (ctx, scale) => {
   qa.unhover();
   qa.checkIdle('the away page open');
   // Show: the page closes and the list brings Ragefire's card up.
-  qa.clickRegion(`${A}.rows[1].go`, 'Show (new dungeons)');
+  qa.clickRegion(`${A}.rows[${dungeonsRow}].go`, 'Show (new dungeons)');
   qa.check(!shown() && qa.screen() === 'home' && qa.lua1(`return ${HOME}.highlight`) === 'ragefire', `Show points at Ragefire Chasm (${qa.lua1(`return ${HOME}.highlight`)})`);
   // Once only; the Ledger stamps on the next open of Home; the board gives no notice of its own later.
   qa.esc(); qa.open(); qa.advance(400);
@@ -11176,7 +11178,7 @@ const wave8Scenario = (ctx, scale) => {
   const first = plain(qa.lua1(`return ${A}.rows[1].text:GetText()`));
   qa.check(first === 'Level caps rose: 2-star to 30, 3-star to 40, and a new 4-star tier reaches 50.', `its first line is the caps (${first})`);
   qa.check(qa.lua1(`local r = ${A}.rows[1]; return r.text:GetStringHeight() <= 2 * PP_NS.Theme.LINE + 2`) === true, 'in two lines');
-  qa.check(qa.lua1('return PP_NS.Rank.summary(PuzzlesPeonsDB.profile).restedRuns') === 1, 'and one Rested run is waiting');
+  qa.check(qa.lua1('return PP_NS.Rank.summary(PuzzlesPeonsDB.profile).restedRuns') === 3, 'and all three Rested runs are waiting (#100)');
   qa.clickRegion(`${A}.rows[1].go`, 'Open (caps)');
   qa.check(qa.screen() === 'team', 'Open goes to Team');
   qa.esc();
@@ -11185,10 +11187,117 @@ const wave8Scenario = (ctx, scale) => {
   qa.mustClickText('Dungeons');
   qa.advance(400);
   qa.check(qa.lua1('return PP_NS.AwayUI.IsShown()') === false, 'once only');
-  qa.check(qa.lua1('return PP_NS.Rank.summary(PuzzlesPeonsDB.profile).restedRuns') === 1, 'and the Rested welcome is not paid twice');
+  qa.check(qa.lua1('return PP_NS.Rank.summary(PuzzlesPeonsDB.profile).restedRuns') === 3, 'and the Rested welcome is not paid twice');
 };
 scenario('wave8', "WAVE 8 (#81 with #83): bulk Train on Team through its buttons, the Next line's limit break at the cap, and a migrated save's caps line and Rested welcome", (ctx) => wave8Scenario(ctx, 1));
 scenario('wave8Small', 'the same at UI scale 0.64', (ctx) => wave8Scenario(ctx, 0.64));
+
+// ---- #100 (review 2, finding 6): what wave 10 added, told to a returning player. A wave 9 save at Uldaman (the chain
+// cleared through it, Zul'Farrak open, the wave 8 page seen when it was new) opens on While you were away inside Winter
+// Veil: the endgame, the tournament and the holidays lead it, with no caps line; Home under it sits on Zul'Farrak, the
+// frontier; the tournament and holiday buttons open their panels. Then the same page for a save that skipped wave 8 with
+// every kind of line at once: the caps line leads it, twelve rows fit the window in two lines each, and the next
+// update's page no longer leads with the caps.
+const AWAY100_T = Date.UTC(2026, 11, 22) / 1000 + 18 * 3600; // 2026-12-22 18:00 UTC: Winter Veil
+const away100Scenario = (ctx, scale) => {
+  const qa = ctx.make({ seed: 10001 + (scale === 1 ? 0 : 1), uiScale: scale, anim: 'minimal', serverTime: AWAY100_T, away: true });
+  qa.chooseStarter('kobold');
+  qa.esc();
+  qa.lua1(`local ns = PP_NS; local p = PuzzlesPeonsDB.profile
+    for _, k in ipairs(ns.DungeonOrder) do
+      if k == "zul_farrak" then p.dungeons[k] = { unlocked = true, clears = 0 }; break end
+      p.dungeons[k] = { unlocked = true, clears = 3 }
+      ns.Stages.markCleared(p.dungeons[k], k)
+    end
+    p.feats = { first_win = true }
+    p.nextRunId = 400
+    p.ledger = { stamps = 28 }
+    p.commendations = 40
+    p.tutorial.drag = true; p.tutorial.helperHint = true
+    for k in pairs(p.tutorial) do if k:find("^away_") or k:find("^caps_") then p.tutorial[k] = nil end end
+    p.tutorial.news_caps = nil
+    p.tutorial.away_wave8 = true
+    p.tutorial.seen_bounties = true; p.tutorial.seen_quartermaster = true
+    PP_PROBE.setLevels(38)
+    return 1`);
+  qa.open();
+  qa.advance(400);
+  const A = 'PP_NS.AwayUI.frame.panel';
+  const shown = () => qa.lua1('return PP_NS.AwayUI.IsShown()') === true;
+  const ids = () => qa.lua1(`local o = {} for _, r in ipairs(${A}.rows) do if r:IsShown() then o[#o + 1] = r.line.id end end return table.concat(o, ",")`);
+  const rowOf = (id) => qa.lua1(`for i, r in ipairs(${A}.rows) do if r:IsShown() and r.line.id == "${id}" then return i end end return 0`);
+  const fits = (label) => {
+    const tall = qa.lua1(`for _, r in ipairs(${A}.rows) do if r:IsShown() and (r.text:GetStringHeight() > 2 * PP_NS.Theme.LINE + 2 or r.text:GetStringHeight() > r:GetHeight()) then return r.text:GetText() end end return ""`);
+    qa.check(tall === '', `${label}: every line fits its two lines (${plain(tall)})`);
+    qa.check(qa.lua1(`local p = ${A}; local c = PP_NS.UI.frame.content
+      return p:GetTop() <= c:GetTop() + 0.5 and p:GetBottom() >= c:GetBottom() - 0.5`) === true, `${label}: the page fits the window`);
+    const overlap = qa.lua1(`local last
+      for _, r in ipairs(${A}.rows) do if r:IsShown() then if last and r:GetTop() > last:GetBottom() + 0.5 then return 1 end last = r end end
+      return last and (last:GetBottom() >= ${A}.ok:GetTop() - 0.5) and 0 or 1`);
+    qa.check(overlap === 0, `${label}: the rows do not overlap each other or Continue`);
+  };
+  qa.check(shown(), 'the wave 9 save opens on While you were away (a new page id)');
+  const l1 = ids();
+  qa.check(/^endgame,tournament,holidays(,|$)/.test(l1) && !/caps/.test(l1), `wave 10's lines lead it, with no caps line (${l1})`);
+  const text = (id) => plain(qa.lua1(`return ${A}.rows[${rowOf(id)}].text:GetText()`));
+  qa.check(text('endgame') === "Endgame: Zul'Farrak is open. Maraudon and 2 more follow.", `the endgame line (${text('endgame')})`);
+  qa.check(text('tournament') === 'Ranking Tournament: a scored dungeon each week, prizes by grade.', `the tournament line (${text('tournament')})`);
+  qa.check(text('holidays') === '9 holidays a year, each with stages. On now: Feast of Winter Veil.', `the holidays line names the live one (${text('holidays')})`);
+  fits('the wave 9 page');
+  // Every holiday's title in the longer form of the line (a date with none live) fits the same row in two lines.
+  const worst = qa.lua1(`local r = ${A}.rows[${rowOf('holidays')}]; local keep = r.text:GetText(); local bad = ""
+    for _, k in ipairs(PP_NS.EventOrder) do
+      local s = "9 holidays a year, each with stages. Next: " .. PP_NS.EventDefs[k].title .. ", in 28 days."
+      r.text:SetText(s); if r.text:GetStringHeight() > 2 * PP_NS.Theme.LINE + 2 then bad = s end
+    end
+    r.text:SetText(keep); return bad`);
+  qa.check(worst === '', `every holiday's line fits two lines (${worst})`);
+  qa.check(qa.lua1(`return ${HOME}.frontier`) === 'zul_farrak', `Home under it opens on the frontier, Zul'Farrak (${qa.lua1(`return ${HOME}.frontier`)})`);
+  qa.hoverSweep();
+  qa.unhover();
+  qa.checkIdle('the wave 10 away page');
+  qa.clickRegion(`${A}.rows[${rowOf('endgame')}].go`, 'Show (endgame)');
+  qa.check(!shown() && qa.screen() === 'home' && qa.lua1(`return ${HOME}.highlight`) === 'zul_farrak', `Show points at Zul'Farrak (${qa.lua1(`return ${HOME}.highlight`)})`);
+  qa.mustClickText('Settings'); qa.advance(200);
+  qa.clickRegion('PP_PROBE.screens.settings.away', "What's new");
+  qa.advance(200);
+  qa.clickRegion(`${A}.rows[${rowOf('tournament')}].go`, 'Open (tournament)');
+  qa.check(!shown() && qa.screen() === 'home' && qa.lua1(`return ${HOME}.tournamentOpen`) === true, 'Open closes the page and opens the tournament');
+  qa.mustClickText('Settings'); qa.advance(200);
+  qa.clickRegion('PP_PROBE.screens.settings.away', "What's new");
+  qa.advance(200);
+  qa.check(shown() && ids() === l1, "Settings' What's new shows the same page");
+  qa.clickRegion(`${A}.rows[${rowOf('holidays')}].go`, 'Open (holidays)');
+  qa.check(!shown() && qa.lua1(`return ${HOME}.eventOpen`) === true, 'Open on the holidays line opens Winter Veil');
+  qa.esc(); qa.open(); qa.advance(400);
+  qa.check(!shown(), 'once only');
+
+  // A save that skipped wave 8 (migrated to v13, never saw its page), with every line kind at once.
+  qa.lua1(`local p = PuzzlesPeonsDB.profile
+    for k in pairs(p.tutorial) do
+      if k:find("^away_") or k:find("^caps_") or k:find("^seen_") or k:find("^open_") or k:find("^hint_") then p.tutorial[k] = nil end
+    end
+    p.tutorial.news_caps = true
+    p.ledger = nil; p.commendations = 0; p.bounties = nil
+    p.dungeons.ragefire.clears = 0; p.dungeons.ragefire.stages = nil
+    -- Shown at once: the nav's dots would open (and post) the board again before a click on Settings got there.
+    return PP_NS.AwayUI.Show() and 1 or 0`);
+  qa.advance(200);
+  const l2 = ids();
+  qa.check(l2 === 'caps,endgame,tournament,holidays,dungeons,zones,stages,daily,bounties,feats,ledger,quartermaster', `twelve lines, the caps first (${l2})`);
+  fits('twelve lines');
+  qa.check(qa.lua1(`local t = PuzzlesPeonsDB.profile.tutorial; return t["caps_" .. PP_NS.Onboarding.AWAY] == true and t["away_" .. PP_NS.Onboarding.CAPS_AWAY] == true`) === true,
+    'the page that told the caps marks them told');
+  qa.hoverSweep();
+  qa.unhover();
+  qa.checkIdle('the twelve-line away page');
+  qa.clickRegion(`${A}.ok`, 'Continue');
+  qa.check(qa.lua1(`local O = PP_NS.Onboarding; local saved = O.AWAY; O.AWAY = "later"; local l = PP_NS.AwayUI.Lines(); O.AWAY = saved
+    return l[1] and l[1].id or ""`) !== 'caps', "the next update's page does not lead with the caps");
+  qa.check(qa.lua1(`return PP_NS.AwayUI.Lines()[1].id`) === 'caps', "and What's new still does");
+};
+scenario('away100', "WHILE YOU WERE AWAY, WAVE 10 (#100): a wave 9 save at Uldaman hears about the endgame, the tournament and the holidays, Home sits on the frontier, the buttons open their panels; a save that skipped wave 8 gets the caps line once, and twelve lines fit", (ctx) => away100Scenario(ctx, 1));
+scenario('away100Small', 'the same at UI scale 0.64', (ctx) => away100Scenario(ctx, 0.64));
 
 // ---- Wave 8, the gentle early curve: the Next line's "behind" goal through the real UI. A team more than a level under
 // Ragefire Chasm with no gold for a Train level is told to replay the cleared stage a level under it with the best XP a

@@ -2,7 +2,8 @@
 // emulator through its own UI, saved mid-run (PLAYER_LOGOUT -> SavedVariables text), and that exact text is then
 // loaded by the HEAD addon, which must resume the same run on the battle screen and finish it.
 //
-// Usage (repo root): node tools/qa/oldsaves.mjs [v1 v2 ... v8w v9] [--case=first|veteran|heroic|pending|helper]   (no names = every version)
+// Usage (repo root): node tools/qa/oldsaves.mjs [v1 v2 ... v8w v9 ... v13u] [--case=first|veteran|heroic|pending|helper|uldaman]
+//   (no names = every version)
 //
 // Per version, up to five cases (heroic only for builds with Heroic dungeons, save v5+; helper only for builds with a slot-5
 // helper, save v2 to v8):
@@ -42,6 +43,12 @@
 //  - /pp opens on the battle screen; 3 more moves; a /reload mid-run keeps it; the run plays to its result;
 //  - rewards are granted once: claimed[run id] is set, and gold does not change across a /reload on the results
 //    screen or the Continue click.
+// #100 (review 2, finding 6), v13u only, the case "uldaman": a save the wave 9 build (50c8f31, save v13) made at rest with
+// the chain cleared through Uldaman (its first Elwynn run played through its UI, the rest set from Lua with that build's
+// Stages.markCleared, as the kraul case does). HEAD opens it with nothing to migrate: gold, Candles and every creature as
+// they were, Zul'Farrak open and not cleared; on the first /pp (inside Winter Veil) While you were away shows wave 10's
+// endgame, tournament and holiday lines (no caps line: the save saw the wave 8 page), Home under it sits on Zul'Farrak,
+// and after a /reload the page does not show again.
 // The old text and a JSON report are written to _scratch/oldsaves/vN/.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -68,6 +75,8 @@ const VERSIONS = [
   // #76: the last v11 build (wave 6: the Ledger, holiday events, Commendations), the base of Wailing Caverns.
   // #77: the same build is the last with Gnomeregan opened by the Stockade, before Razorfen Kraul.
   { v: 11, commit: '9ac6aed', what: 'main after wave 6 (#73, #74), before Wailing Caverns and Razorfen Kraul' },
+  // #100: the wave 9 build (the last before the endgame, the tournament and the six new holidays), save v13 like HEAD's.
+  { v: 13, name: 'v13u', commit: '50c8f31', what: 'main after wave 9 (Razorfen Downs, Uldaman), before wave 10', cases: ['uldaman'] },
 ];
 const nameOf = (ver) => ver.name || `v${ver.v}`;
 const OUT = path.join(REPO_ROOT, '_scratch', 'oldsaves');
@@ -689,6 +698,78 @@ function pendingHead(ver, dir, old, rep, label) {
   return rep;
 }
 
+// ------------------------------------------------------------------------------------------- #100: v13 at Uldaman
+const VEIL_T = Date.UTC(2026, 11, 22) / 1000 + 18 * 3600; // 2026-12-22 18:00 UTC: Winter Veil, a No Fire week or not
+function runUldaman(ver, dir) {
+  const label = `${nameOf(ver)}/uldaman`;
+  const rep = { version: ver.v, name: nameOf(ver), commit: ver.commit, case: 'uldaman', old: {}, head: {}, problems: [], notes: [] };
+  console.log(`== ${label} (${ver.commit}: ${ver.what})`);
+  const old = new OldClient(dir, label);
+  old.chooseStarter();
+  old.startElwynn();
+  const r = old.playToEnd();
+  rep.notes.push(`old build: first Elwynn run ${r.result} in ${r.moves} moves`);
+  old.leaveResults();
+  const set = old.lua1(`local ns = PP_NS; local p = PuzzlesPeonsDB.profile; local n = 0
+    for _, k in ipairs(ns.DungeonOrder) do
+      local d = ns.Dungeons[k]
+      if d and not d.ranked then
+        p.dungeons[k] = { unlocked = true, clears = 2 }
+        ns.Stages.markCleared(p.dungeons[k], k)
+        n = n + 1
+      end
+    end
+    p.nextRunId = math.max(p.nextRunId or 1, 300)
+    return n .. " " .. tostring(ns.Dungeons.zul_farrak ~= nil) .. " " .. tostring(p.tutorial and p.tutorial.away_wave8)`);
+  rep.notes.push(`old build: chain cleared (dungeons, zul_farrak exists, away_wave8): ${set}`);
+  old.check(/^\d+ false true$/.test(String(set)), `the wave 9 build has no Zul'Farrak and marked its wave 8 page seen (${set})`);
+  old.clickText('Team'); old.w.advance(200); old.clickText('Dungeons'); old.w.advance(200);
+  old.check(old.lua1('return PuzzlesPeonsDB.run == nil and PuzzlesPeonsDB.lastResult == nil') === true, 'at rest: no run, no waiting result');
+  old.w.logout();
+  old.harvest('logout');
+  const text = old.store.get('PuzzlesPeons');
+  fs.writeFileSync(path.join(dir, 'uldaman.SavedVariables.lua'), text);
+  const KEEP = `local p = PuzzlesPeonsDB.profile; local e = type(p.economy) == "table" and p.economy or {}
+    local n = 0 for _ in pairs(p.collection) do n = n + 1 end
+    return PuzzlesPeonsDB.version .. "|" .. p.gold .. "|" .. tostring(e.balance or 0) .. "|" .. n`;
+  const before = String(old.lua1(KEEP));
+  const coll = parseSnap(old.lua1(SNAPSHOT)).collection;
+  rep.old = { keep: before };
+  old.check(before.startsWith('13|'), `the old save is version 13 (${before})`);
+  rep.problems.push(...old.problems.map((p) => `old build: ${p}`));
+
+  const qa = new QA(label, { savedVariables: text, seed: SEED, away: true, serverTime: VEIL_T });
+  qa.check(qa.lua1('return PP_NS.loadError') === undefined, `HEAD loaded the save (loadError ${qa.lua1('return tostring(PP_NS.loadError)')})`);
+  const after = String(qa.lua1(KEEP));
+  qa.check(after === before, `version, gold, Candles and creature count kept (${before} -> ${after})`);
+  qa.check(parseSnap(qa.lua1(SNAPSHOT)).collection === coll, 'every creature as it was (level, XP, skill, awakenings)');
+  qa.check(qa.lua1(`local p = PuzzlesPeonsDB.profile; local z = p.dungeons.zul_farrak
+    return PP_NS.Profile.isUnlocked(p, "zul_farrak") and (z == nil or (tonumber(z.clears) or 0) == 0)`) === true, "Zul'Farrak is open and not cleared");
+  qa.open();
+  qa.advance(400);
+  const A = 'PP_NS.AwayUI.frame.panel';
+  const ids = qa.lua1(`if not PP_NS.AwayUI.IsShown() then return "" end
+    local o = {} for _, r in ipairs(${A}.rows) do if r:IsShown() then o[#o + 1] = r.line.id end end return table.concat(o, ",")`);
+  rep.head.away = ids;
+  qa.check(/^endgame,tournament,holidays(,|$)/.test(ids) && !/caps/.test(ids), `the first open shows wave 10's lines first, no caps line (${ids})`);
+  const end = String(qa.lua1(`for _, r in ipairs(${A}.rows) do if r:IsShown() and r.line.id == "endgame" then return r.text:GetText() end end return ""`));
+  qa.check(end === "Endgame: Zul'Farrak is open. Maraudon and 2 more follow.", `the endgame line (${end})`);
+  qa.check(qa.lua1('return PP_PROBE.screens.home.frontier') === 'zul_farrak', `Home opens on Zul'Farrak (${qa.lua1('return PP_PROBE.screens.home.frontier')})`);
+  qa.clickRegion(`${A}.ok`, 'Continue');
+  qa.harvest('open');
+  qa.reload();
+  qa.open();
+  qa.advance(400);
+  qa.check(qa.lua1('return PP_NS.AwayUI.IsShown()') === false, 'after a /reload the page does not show again');
+  qa.harvest('end');
+  rep.head.finish = `away page ${ids}`;
+  rep.head.checks = qa.checks;
+  rep.problems.push(...qa.failures.map((f) => `HEAD: ${f}`));
+  console.log(`  HEAD: ${after}, ${ids}; ${qa.checks - qa.failed}/${qa.checks} checks`);
+  for (const n of rep.notes) console.log(`  - ${n}`);
+  return rep;
+}
+
 // ------------------------------------------------------------------------------------------- main
 const todo = VERSIONS.filter((x) => !pick.length || pick.includes(nameOf(x)));
 if (!todo.length) { console.log(`no such version: ${pick.join(' ')} (have ${VERSIONS.map(nameOf).join(' ')})`); process.exit(1); }
@@ -697,8 +778,17 @@ for (const ver of todo) {
   const dir = extract(ver);
   // #77 is the first content insertion without a save version bump. Exercise the exact pre-insertion run.
   // Wave 7: v11 runs every case (#76's v12 checks) and the kraul case too.
-  const cases = ver.v === 11 && !flags.case ? [...CASES, 'kraul'] : CASES;
+  const cases = ver.cases ? ver.cases.filter((c) => !flags.case || c === flags.case)
+    : ver.v === 11 && !flags.case ? [...CASES, 'kraul'] : CASES;
   for (const kind of cases) {
+    if (kind === 'uldaman' && !ver.cases) continue; // #100: only the versions that list it (v13u)
+    if (kind === 'uldaman') { // #100
+      try { reports.push(runUldaman(ver, dir)); } catch (e) {
+        console.log(`  FAIL [${nameOf(ver)}/${kind}] ${e.stack}`);
+        reports.push({ version: ver.v, name: nameOf(ver), commit: ver.commit, case: kind, problems: [`exception: ${e.message}`] });
+      }
+      continue;
+    }
     if (kind === 'kraul' && ver.v !== 11) continue;
     if (kind === 'heroic' && ver.v < 5) continue;   // Heroic dungeons arrived with save v5 (Revision 4)
     if (kind === 'helper' && ver.v < 2) continue;   // the slot-5 helper arrived with save v2 (Revision 1)
