@@ -629,7 +629,9 @@ scenario('sweep', 'hover every screen, every Settings control, combat "stay" and
   qa.mustClickText('Settings'); qa.advance(300);
   qa.hoverSweep();
   const setting = (k) => qa.lua1(`return tostring(PuzzlesPeonsDB.settings.${k})`);
-  for (const [label, key, want] of [['Relaxed 8 s', 'moveTime', 'relaxed'], ['Brisk 4.5 s', 'moveTime', 'brisk'],
+  // #118: the move time is not a setting, so Settings offers no pace.
+  qa.check(qa.containing('Move time').length === 0 && qa.exact('Brisk 4.5 s').length === 0, 'Settings has no move time choice');
+  for (const [label, key, want] of [
     ['Reduced', 'anim', 'reduced'], ['Minimal', 'anim', 'minimal'], ['Stay open', 'combat', 'stay']]) {
     qa.mustClickText(label); qa.advance(50);
     qa.check(setting(key) === want, `Settings "${label}" sets ${key} = ${want} (got ${setting(key)})`);
@@ -641,9 +643,10 @@ scenario('sweep', 'hover every screen, every Settings control, combat "stay" and
   }
   qa.harvest('settings');
 
-  // A battle at minimal animations, brisk move time, no numbers, combat "stay".
+  // A battle at minimal animations, no numbers, combat "stay", with an old save's "brisk" pace left in the settings.
+  qa.lua1('PuzzlesPeonsDB.settings.moveTime = "brisk"; return 1');
   qa.startDungeon('elwynn');
-  qa.check(Math.abs(qa.lua1('return PP_NS.Game.moveTime(PuzzlesPeonsDB)') - qa.lua1('return PP_NS.Combat.moveTime(PuzzlesPeonsDB.run, "brisk")')) < 1e-9, 'brisk move time is in effect');
+  qa.check(qa.lua1('return PP_NS.Game.moveTime(PuzzlesPeonsDB)') === qa.lua1('return PP_NS.Combat.moveTime(PuzzlesPeonsDB.run)'), 'an old "brisk" pace is ignored (#118)');
   qa.hoverSweep(30);
   qa.w.setCombat(true); qa.advance(100);
   qa.check(qa.shown() === true, 'combat "Stay open": the window stays');
@@ -3899,7 +3902,7 @@ scenario('startover', 'Settings > Start over through the real buttons: Keep my g
   const qa = ctx.make({ seed: 5300 });
   qa.chooseStarter('kobold');
   qa.lua1(`local db = PuzzlesPeonsDB; db.profile.gold = 4321; db.profile.tutorial.drag = true
-    db.settings.moveTime = "relaxed"
+    db.settings.reopenAfterCombat = true
     PP_NS.Economy.grant(db, "boss", "b:1-A:1144", 3, 1795017600)
     return 1`);
   qa.startDungeon('elwynn');
@@ -3937,7 +3940,7 @@ scenario('startover', 'Settings > Start over through the real buttons: Keep my g
   qa.check(qa.lua1('local db = PuzzlesPeonsDB; return db.run == nil and db.lastResult == nil and db.profile.starter == nil and next(db.profile.collection) == nil') === true,
     'the run, the result, the starter and the collection are gone');
   qa.check(qa.lua1('return PP_NS.Economy.balance(PuzzlesPeonsDB)') === 0, 'the Candles are gone');
-  qa.check(qa.lua1('return PuzzlesPeonsDB.settings.moveTime') === 'relaxed', 'the settings stay');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.settings.reopenAfterCombat') === true, 'the settings stay');
   qa.check(qa.lua1('local e = PP_NS.Economy.grant(PuzzlesPeonsDB, "boss", "b:1-A:1144", 3, 1795017700); return #e') === 0, 'a boss already paid before starting over does not pay again');
 
   // The reset survives a /reload, and a new game plays.
@@ -4756,7 +4759,7 @@ scenario('awakenings', 'awakenings (#5) through the real UI: the Team detail ico
   const qa = ctx.make({ seed: 505 });
   qa.chooseStarter('murloc');
   setupTeam(qa, ['murloc_tidecaller', 'murloc_forager', 'murloc_oracle', 'murloc_coastrunner', 'water_elemental'], 14,
-    'PuzzlesPeonsDB.settings.moveTime = "standard"; PuzzlesPeonsDB.profile.tutorial.helperHint = true');
+    'PuzzlesPeonsDB.profile.tutorial.helperHint = true');
 
   // --- Team screen: the leader's own awakenings on the detail panel.
   qa.mustClickText('Team'); qa.advance(300);
@@ -8140,7 +8143,7 @@ scenario('awaken2', 'SHAPES, RESISTS, KILLERS, AWOKEN BIND AND LATENTS (#6, #7, 
   qa.check(qa.lua1(`for _, c in ipairs(${AW_BS}.debuffChips.chips) do if c:IsShown() and c.text:GetText() == "Awakenings off 3" then return c.icon:IsDesaturated() end end return false`) === true,
     'its awakening icon is greyed');
   const mtOff = qa.lua1('return PP_NS.Game.moveTime(PuzzlesPeonsDB)');
-  qa.check(mtOff === qa.lua1('return PP_NS.Combat.MOVE_TIMES[PuzzlesPeonsDB.settings.moveTime or "standard"] + PP_NS.Skills.leaderMoveTime(PP_NS.Skills.leaderDefs(PuzzlesPeonsDB.run))') && mtOff < mtOn,
+  qa.check(mtOff === qa.lua1('return PP_NS.Combat.BASE_MOVE_TIME + PP_NS.Skills.leaderMoveTime(PP_NS.Skills.leaderDefs(PuzzlesPeonsDB.run))') && mtOff < mtOn,
     `Extend Time is off (${mtOn} -> ${mtOff})`);
   qa.reload(cov); qa.open(); qa.settle();
   qa.check(qa.exact('Awakenings off 3').length === 1, 'the chip survives /reload');

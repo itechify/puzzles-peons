@@ -1,5 +1,6 @@
 local ADDON, ns = ...
--- Settings: sound, animation intensity, move time, combat behaviour, window reset and abandoning a run.
+-- Settings: sound, animation intensity, combat behaviour, window reset and abandoning a run.
+-- The move time is the same 6 s for every player (#118), so it is not a setting.
 -- Also registers a small page in the game's own Settings panel (AddOns tab) that explains /pp.
 --
 -- Settings are presentation preferences stored in db.settings; the shell writes them directly through
@@ -74,23 +75,11 @@ local function create(parent)
   local y = -30
 
   -- Play.
-  local play = section(f, "Play", 220)
+  local play = section(f, "Play", 168)
   play:SetPoint("TOPLEFT", G, y)
-  y = y - 220 - G
+  y = y - 168 - G
 
-  caption(play, "Move time (starts on your first swap)", -30)
-  f.moveTime = W.Choice(play, {
-    width = ROW_W, height = 26,
-    options = {
-      { key = "relaxed", label = "Relaxed 8 s", tooltip = "Eight seconds to drag. Good for learning long paths." },
-      { key = "standard", label = "Standard 6 s", tooltip = "Six seconds: the classic pace." },
-      { key = "brisk", label = "Brisk 4.5 s", tooltip = "Four and a half seconds, for players who want the pressure." },
-    },
-    get = get("moveTime"), set = set("moveTime"),
-  })
-  f.moveTime:SetPoint("TOPLEFT", PAD, -46)
-
-  f.animCaption = caption(play, "Animations", -82)
+  f.animCaption = caption(play, "Animations", -30)
   f.anim = W.Choice(play, {
     width = ROW_W, height = 26,
     options = {
@@ -102,31 +91,31 @@ local function create(parent)
     },
     get = get("anim"), set = set("anim", function() f:Refresh() end),
   })
-  f.anim:SetPoint("TOPLEFT", PAD, -98)
+  f.anim:SetPoint("TOPLEFT", PAD, -46)
 
   f.sound = W.Checkbox(play, {
     label = "Sound effects", width = 170,
     tooltip = "Sound effects", tooltipBody = "Clicks, combo chimes and battle sounds. They follow the game's sound-effects volume.",
     get = get("sound"), set = set("sound"),
   })
-  f.sound:SetPoint("TOPLEFT", PAD, -134)
+  f.sound:SetPoint("TOPLEFT", PAD, -82)
 
   f.numbers = W.Checkbox(play, {
     label = "Damage numbers", width = 170,
     tooltip = "Damage numbers", tooltipBody = "Show floating numbers for hits and heals during battle.",
     get = get("showDamageNumbers"), set = set("showDamageNumbers"),
   })
-  f.numbers:SetPoint("TOPLEFT", PAD + 184, -134)
+  f.numbers:SetPoint("TOPLEFT", PAD + 184, -82)
 
   f.toasts = W.Checkbox(play, {
     label = "Candle toasts", width = 170,
     tooltip = "Candle toasts", tooltipBody = "Show a small notice when you earn Candles. It waits while you are in combat or in the middle of a move.",
     get = get("toasts"), set = set("toasts"),
   })
-  f.toasts:SetPoint("TOPLEFT", PAD, -160)
+  f.toasts:SetPoint("TOPLEFT", PAD, -108)
 
   local playNote = W.Text(play, "small", "Changes apply from your next move.", "dim")
-  playNote:SetPoint("TOPLEFT", PAD, -192)
+  playNote:SetPoint("TOPLEFT", PAD, -140)
 
   -- Combat.
   local combat = section(f, "When you enter combat", 112)
@@ -267,7 +256,6 @@ local function create(parent)
 
   function f:Refresh()
     local D = UI.Data
-    self.moveTime:Refresh()
     self.anim:Refresh()
     self.sound:Refresh()
     self.numbers:Refresh()
@@ -342,7 +330,7 @@ function UI.RegisterBlizzardOptions()
   body:SetPoint("TOPLEFT", 16, -48)
   body:SetText("An orb-matching dungeon crawl with Warcraft creatures.\n\n" ..
     "Type /pp (or /peons) to open or close the game window, or click its entry in the addon list on the " ..
-    "minimap. Esc closes it. The game's own options (sound, animation, move time, combat behaviour) are on " ..
+    "minimap. Esc closes it. The game's own options (sound, animation, combat behaviour) are on " ..
     "the Settings tab inside the window.\n\nYour run is saved after every move, so you can close the window, " ..
     "reload or log out at any time.")
 
