@@ -185,7 +185,7 @@
       "warning_count": 0
     }
   },
-  "sourceSha256": "6ca37d63a050a803bb0fc56613faec4035db0b42787c6beabb4151237cb3bd13",
+  "sourceSha256": "a362d222b8aebe197443d1b7b3f959c0753370af1bd9e51d893ff1330b8c0331",
   "forms": [
     {
       "key": "black_whelp_ascended",
@@ -3321,6 +3321,138 @@
         106,
         110,
         136
+      ]
+    },
+    {
+      "key": "kobold_tunneler_breaker",
+      "base": "kobold_tunneler_ascended",
+      "baseDisplay": 371,
+      "display": 129961,
+      "scale": 0.8500000238418579,
+      "changed": [
+        "ModelID",
+        "TextureVariationFileDataID",
+        "CreatureModelScale"
+      ],
+      "fallback": null,
+      "note": "The current client's kobold model (creature/koboldmale) with the pale body skin, for the Tunnel Warden's late step; display 129961 has no Classic NPC, and the classic albino displays left (163, 2299) are roster creatures' and smaller than the Warden's.",
+      "model": {
+        "file": 5339032,
+        "path": "creature/koboldmale/koboldmale.m2",
+        "bytes": 7140530,
+        "sha256": "19039eb3424414eadd430461f820d3b5d636b379fa2ada1b7b04c2c7d5baee2a"
+      },
+      "skins": [
+        {
+          "file": 5344773,
+          "path": "creature/koboldmale/koboldmale_body_pale.blp",
+          "bytes": 350724,
+          "sha256": "293e9cedf1286e1e0b530d2a446c87fbd1cfcc90d04e89e0173b014dae2296cc"
+        },
+        {
+          "file": 5344762,
+          "path": "creature/koboldmale/koboldmale_hair_black.blp",
+          "bytes": 88580,
+          "sha256": "edb59f4ad8431755e86ddbc3ca1a08ada444b8f7612a11526b4cc1402d56d5c2"
+        },
+        {
+          "file": 5344759,
+          "path": "creature/koboldmale/koboldmale_gear_brown.blp",
+          "bytes": 700260,
+          "sha256": "8bff0dbeb521740c393f554a742b29be48168556fa64900b1c9c7ae4daf6eea5"
+        }
+      ],
+      "outfit": 0,
+      "outfitData": null,
+      "icon": {
+        "file": 133056,
+        "path": "interface/icons/inv_hammer_19.blp",
+        "bytes": 3916,
+        "sha256": "70a57e1659a9574575ac1bf79444984a22a75d9777e2d00e60cc484cb9f77b7c"
+      },
+      "baseIcon": {
+        "file": 134436,
+        "path": "interface/icons/inv_misc_shovel_02.blp",
+        "bytes": 3916,
+        "sha256": "a0e071c57829069643f33e76502c7f17437d2f0b689527b09fdd9019401eecb5"
+      },
+      "animations": [
+        0,
+        1,
+        4,
+        5,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        19,
+        20,
+        21,
+        23,
+        25,
+        26,
+        28,
+        30,
+        41,
+        42,
+        43,
+        44,
+        45,
+        48,
+        49,
+        51,
+        52,
+        53,
+        54,
+        55,
+        60,
+        61,
+        62,
+        67,
+        68,
+        84,
+        91,
+        96,
+        97,
+        98,
+        99,
+        100,
+        101,
+        106,
+        107,
+        108,
+        110,
+        111,
+        112,
+        123,
+        124,
+        125,
+        128,
+        129,
+        131,
+        132,
+        136,
+        137,
+        139,
+        143,
+        181,
+        199,
+        208,
+        209,
+        225,
+        508,
+        510,
+        512,
+        836,
+        838,
+        840,
+        842,
+        1128
       ]
     },
     {

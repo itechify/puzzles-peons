@@ -308,9 +308,10 @@ do
   boostFamilyHp(leader.effects, warden.family, 1.1)
   ns.Leaders[leader.key] = leader
   breaker.active, breaker.leader = active.key, leader.key
-  -- No verified model of its own yet (tools/extract/build_evolution_art.py reads the client's files): the Warden's model,
-  -- with its own portrait.
-  breaker.asset, breaker.icon = warden.asset, "Interface\\Icons\\INV_Hammer_19"
+  -- #104: its own verified art (tools/extract/build_evolution_art.py): the client's later kobold model with the pale skin,
+  -- display 129961, and the hammer portrait.
+  local art = ns.EvolutionArt.kobold_tunneler_breaker or ns.EvolutionArt.kobold_tunneler_ascended
+  breaker.asset, breaker.icon = "kobold_tunneler_breaker", art.icon
   breaker.flavor = "Held the tunnel for years. These days he brings the roof down on whoever comes through."
   ns.Creatures.kobold_tunneler_breaker = breaker
   warden.evolvesTo, warden.evolveItem, warden.evolveGold, warden.evolveAtCap =
