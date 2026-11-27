@@ -20,7 +20,8 @@ local floor = math.floor
 
 Combat.ENRAGE_MULT = 1.5
 Combat.MIN_MOVE_TIME = 2
-Combat.MOVE_TIMES = { relaxed = 8, standard = 6, brisk = 4.5 }
+-- Every player starts each move with the same 6 s (#118: the pace is not a setting, so scores compare fairly).
+Combat.BASE_MOVE_TIME = 6
 Combat.ATTRS = { fire = true, frost = true, nature = true, holy = true, shadow = true }
 
 ------------------------------------------------------------------------ heroic modifiers (Revision 4)
@@ -1326,9 +1327,10 @@ end
 
 ------------------------------------------------------------------------ move time
 
--- Seconds for this turn's move: setting + leader + Extend Time awakenings (#5) + bonuses - haste.
-function Combat.moveTime(run, settingKey)
-  local t = Combat.MOVE_TIMES[settingKey or "standard"] or Combat.MOVE_TIMES.standard
+-- Seconds for this turn's move: base + leader + Extend Time awakenings (#5) + badge + bonuses - haste - fog.
+-- Only the run decides it; an old save's settings.moveTime is ignored (Save drops it).
+function Combat.moveTime(run)
+  local t = Combat.BASE_MOVE_TIME
   if run then
     t = t + ns.Skills.leaderMoveTime(ns.Skills.leaderDefs(run))
     t = t + ns.Awaken.moveTime(ns.Awaken.totals(run))

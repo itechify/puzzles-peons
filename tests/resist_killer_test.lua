@@ -166,7 +166,7 @@ T.test("Awoken Bind: the intent, the status, the tick and a recast that keeps th
   T.eq(ns.Describe.intent(it), "Awoken Bind: awakenings off, 3 turns")
   local ev = act(run, spec)
   T.eq(run.status.awokenBind, { turns = 3 }); T.eq(ev.status, { awokenBind = { turns = 3 } })
-  T.eq(Combat.moveTime(run, "standard"), 6, "Extend Time is off")
+  T.eq(Combat.moveTime(run), 6, "Extend Time is off")
   run.status.awokenBind.turns = 5
   act(run, spec)
   T.eq(run.status.awokenBind.turns, 5, "a recast never shortens it")
@@ -177,7 +177,7 @@ T.test("Awoken Bind: the intent, the status, the tick and a recast that keeps th
   local tick
   for _, e in ipairs(events) do if e.what == "awokenBind" then tick = e end end
   T.eq(tick and tick.expired, true)
-  T.eq(Combat.moveTime(run, "standard"), 6.5, "back on")
+  T.eq(Combat.moveTime(run), 6.5, "back on")
 end)
 
 T.test("Awoken Bind: a Heal combo of 5+ takes a turn off, with no awakening needed", function()

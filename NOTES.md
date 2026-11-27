@@ -188,6 +188,8 @@ Not done from the audit: a filter for the contract picker, Heroic results' "x1.5
 - **Gelihast** asks for 5 combos (Murloc HP x1.3, ATK x2.5, x3.25 at 5+ combos). With the planned Frost-and-Nature condition he and a Tidecaller helper hit the x8
   cap on almost every move and won every sim run in about 11 turns. Leading the squad with its Water Elemental he beats the Tidecaller (83% against 65% in Blackfathom).
 - **Hit numbers and callouts** have separate lanes over each enemy; when they cannot both fit, the callout wins and the hit numbers under it fade.
+- **Move time:** 2026-11-27 (designer): move time is 6 s for everyone; the setting is gone (#118). Team effects still add or remove time.
+  `Save`'s repair drops an old `settings.moveTime` on every load, with no version bump.
 - **Pacing:** the input lock after a move is about 2 s at full animation, 1.2 s reduced, 0.4 s minimal. Team cards use icons, not 3D portraits, to keep CPU low.
 - **Offline evidence for client assumptions:** our TGAs match the format of 2,758 working TGAs in installed addons (type 2, 32 bpp, 8-bit alpha), and the installed Forever addon Curator uses the same PlayerModel calls
   (`SetDisplayInfo` in a pcall, `OnModelLoaded`, `HasAnimation`, camera setters). The middle dot renders in installed addons, so player text may use it.

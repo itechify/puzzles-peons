@@ -49,8 +49,9 @@ six real orbs at equal weight and never Blight.
   (`Board.lockMax`, `Board.poisonMax` keep the 6 x 5 share of the cells: 12 and 8 on 30 cells, 17 and 11 on 42).
 - **Pick up** any orb with the left mouse button. As the cursor moves, the held orb swaps with every cell it enters, diagonals
   included; moving back swaps back.
-- The **move timer** starts on the first swap, not on pickup, so you can pick up and think. Base time is 6 s (Standard); the
-  Settings choice is Relaxed 8 s, Standard 6 s or Brisk 4.5 s. Leaders, actives, supplies and haste change it, with a floor of 2 s.
+- The **move timer** starts on the first swap, not on pickup, so you can pick up and think. Base time is 6 s for every player,
+  with no setting, so Ranking Tournament and Proving Grounds scores compare fairly (#118). Leaders, awakenings, badges, actives,
+  supplies, haste and fog change it, with a floor of 2 s.
 - The move ends on release or when the timer expires. If the cursor leaves the board the held orb clamps to the nearest edge
   cell. Releasing with no swap cancels the move, so no turn passes.
 - **Resolution:** find matches, clear, gravity, seeded skyfall refill, repeat while new matches form (cascades). A match is a
@@ -309,7 +310,7 @@ tooltip no longer says "latest 14d ago" above it.
   | Vanguard's Badge | S | +1 Skill Boost | Shadowfang Keep |
 
   HP and RCV bonuses apply once to the team's rounded total after leaders, rounded to the nearest
-  integer. They persist through leader swaps, continues and reloads. Move time adds to the setting,
+  integer. They persist through leader swaps, continues and reloads. Move time adds to the 6 s base,
   leaders and active bonuses before the usual minimum of 2 s. Skill Boost shortens starting cooldowns
   by one, with **at least 1 turn left**, matching the awakening rule; it also applies to inherited
   skills and borrowed helpers. It never recharges skills again on a new floor, continue or reload.
