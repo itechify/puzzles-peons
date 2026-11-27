@@ -1078,7 +1078,7 @@ local function create(parent)
     local picked = D.pickedHelper and D.pickedHelper() or nil
     hcard:SetSelected(false)
     if picked then
-      hcard:SetCreature({ key = picked.key, level = picked.level, skill = picked.skill, awoken = picked.awoken })
+      hcard:SetCreature({ key = picked.key, level = picked.level, skill = picked.skill, awoken = picked.awoken, leaderNote = "In effect" })
       hcard:SetCaption("Borrowed", "gold") -- #82: the same two captions as Home's slot 6: "Helper" and "Borrowed"
       hcard.extraTip = "Helper from " .. picked.from .. " for your next run. " .. D.HELPER_TIP
     else

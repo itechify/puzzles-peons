@@ -354,8 +354,9 @@ end
 
 W.Tooltip = {}
 
--- Room a tooltip needs beside the window before it is put on the other side (tooltip units).
-local TIP_ROOM = 260
+-- Room a tooltip needs beside the window before it is put on the other side (tooltip units). #117: a creature
+-- tooltip's double lines (the leader skill and its note) make it up to about 311 wide.
+local TIP_ROOM = 320
 
 local function insideWindow(owner)
   local win = UI.frame
@@ -411,7 +412,8 @@ local function keepOnScreen(tip)
   end
 end
 
--- body: nil, a string, or a list whose items are strings or { text, colorKey }.
+-- body: nil, a string, or a list whose items are strings, { text, colorKey }, or { text, colorKey, right = text,
+-- rightColor = colorKey }: a double line, the right text right-aligned on the same line (it does not wrap).
 -- anchor: a stock "ANCHOR_*" name to use exactly that; nil docks the tooltip beside the window.
 function W.Tooltip.Show(owner, title, body, anchor)
   local tip = GameTooltip
@@ -428,11 +430,16 @@ function W.Tooltip.Show(owner, title, body, anchor)
   if type(body) == "table" then
     for i = 1, #body do
       local line = body[i]
-      local text, c = line, Theme.colors.text
+      local text, c, right = line, Theme.colors.text, nil
       if type(line) == "table" then
-        text, c = line[1], color(line[2] or "text")
+        text, c, right = line[1], color(line[2] or "text"), line.right
       end
-      if text and text ~= "" then tip:AddLine(text, c[1], c[2], c[3], true) end
+      if right and right ~= "" then
+        local rc = color(line.rightColor or "dim")
+        tip:AddDoubleLine(text or "", right, c[1], c[2], c[3], rc[1], rc[2], rc[3])
+      elseif text and text ~= "" then
+        tip:AddLine(text, c[1], c[2], c[3], true)
+      end
     end
   end
   tip:Show()
