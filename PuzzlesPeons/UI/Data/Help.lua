@@ -109,7 +109,7 @@ local function vars()
   for i, t in ipairs(chart.cycle) do names[i] = orbName(t) end
   if #names > 1 then v.cycleNames = table.concat(names, ", ", 1, #names - 1) .. " and " .. names[#names] else v.cycleNames = names[1] end
   -- The base move time for this save (Combat.moveTime with no run: no leader, badge or buff).
-  if C and C.moveTime then v.moveTime = num(C.moveTime(nil)) -- #118: 6 s for everyone end
+  if C and C.moveTime then v.moveTime = num(C.moveTime(nil)) end -- #118: 6 s for everyone
   if C and C.comboMult then v.comboPct = fmtInt((C.comboMult(2) - 1) * 100) end
   -- The mass attack's 5 orbs is a literal in Combat (a combo of 5+ of the attribute); the core has no constant for it.
   v.massMin = "5"
