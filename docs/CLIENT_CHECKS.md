@@ -408,7 +408,7 @@ Emulator assumptions to confirm (added to the list above): the client echoes a p
 
 ## Assists and badges (#9, #37)
 
-- At minimum and normal scale, open every assist socket and both pickers. Check Choose buttons stay
+- At minimum and normal scale, select each slot and open its Assists picker (one button since #110), and the badge picker. Check Choose buttons stay
   inside the panel, disabled rows name the member/duplicate/empty-slot conflict, and scrolling reaches
   the last owned creature. Verify the two-row collection scrolls and A markers remain distinct from
   leader/helper and plus labels. Check all five saved teams with badge letters and the Clear control.

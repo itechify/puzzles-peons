@@ -997,7 +997,7 @@ Describe.active uses an explicit member's cdMax so inherited tooltips show the +
 No change is needed inside Run.member's stat construction, leaving the awakening stat layer separate.
 
 `UI/Data/TeamConfig.lua` decodes config, choices, sources and errors. `Screens/TeamTactics.lua`
-owns the socket row and pooled assist/badge picker, with small hooks into Team. The existing flavor
+owns the Assists button for the selected slot, the assist icons under the cards (#110) and the pooled assist/badge picker, with small hooks into Team. The existing flavor
 space names an equipped source; skills show the donor's skill level. TeamTabs appends the badge's
 letter and its tooltip includes the full bonus. Collection cards mark current-team donors A;
 battle tooltips name the inherited source. The shared helper wire stays unchanged. No new WoW API.
