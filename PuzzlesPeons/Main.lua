@@ -22,18 +22,46 @@ end
 -- SavedVariables
 ---------------------------------------------------------------------------------------------------
 
+-- After a game is in place (loaded, or started over): what the rest of the addon expects of ns.db.
+local function adopt(db, events)
+  PuzzlesPeonsDB = db
+  ns.db = db
+  ns.loadError = nil
+  if type(db.settings) ~= "table" then db.settings = {} end
+  if type(db.window) ~= "table" then db.window = {} end
+  ns.Rank.login(db, UI.Data.now())
+  UI.Data.presentProgress(events, true)
+end
+
 local function loadSaved()
   local Game = ns.Game
   if Game and Game.init then
-    -- Migrate a copy: if any stage throws, the saved table is left exactly as it was read.
-    local input = PuzzlesPeonsDB
-    if type(input) == "table" and ns.Util and ns.Util.deepCopy then input = ns.Util.deepCopy(input) end
-    local ok, db, events = pcall(Game.init, input)
+    local raw = PuzzlesPeonsDB
+    -- #121: saved data that is not a table is not a game this build can read. It is kept as it is, like any other
+    -- save that fails to load, and the Home screen offers the way on.
+    if raw ~= nil and type(raw) ~= "table" then
+      ns.db = nil
+      ns.loadError = "the saved data is a " .. type(raw) .. ", not a table"
+      say(NAME .. ": the saved game could not be loaded (" .. ns.loadError .. "). Nothing was changed.")
+      return
+    end
+    -- Migrate a copy: if any stage throws, the saved table is left exactly as it was read. A save kept from an
+    -- earlier start-over (#121, db.brokenSave) goes round the core untouched and is put back by reference.
+    local kept = type(raw) == "table" and raw.brokenSave or nil
+    local ok, db, events = pcall(function()
+      local input = raw
+      if type(raw) == "table" then
+        input = {}
+        for k, v in pairs(raw) do
+          if k ~= "brokenSave" then input[k] = v end
+        end
+        if ns.Util and ns.Util.deepCopy then input = ns.Util.deepCopy(input) end
+      end
+      return Game.init(input)
+    end)
     if ok and type(db) == "table" then
-      PuzzlesPeonsDB = db
-      ns.db = db
-      ns.Rank.login(db, UI.Data.now())
-      UI.Data.presentProgress(events, true)
+      db.brokenSave = kept
+      adopt(db, events)
     else
       -- Leave the saved data exactly as it was read, so a core error can never wipe a profile.
       ns.db = nil
@@ -52,6 +80,26 @@ local function loadSaved()
   if type(db.window) ~= "table" then db.window = {} end
 end
 
+-- #121: true when a save failed to load and a new game can be started in its place.
+function ns.CanStartOver()
+  return ns.loadError ~= nil and ns.db == nil and ns.Game ~= nil and ns.Game.init ~= nil
+end
+
+-- #121: a new game in place of a save that would not load. The unreadable data is kept inside the new save as
+-- db.brokenSave = { save = <the data exactly as read>, error, time }, so it can be recovered later. Nothing is
+-- assigned until the new game exists: on any error the old data stays where it was. Returns true, or false and why.
+function ns.StartOver()
+  if not ns.CanStartOver() then return false, "nothing to start over from" end
+  local broken = PuzzlesPeonsDB
+  local ok, db, events = pcall(ns.Game.init, nil)
+  if not ok or type(db) ~= "table" then return false, tostring(db) end
+  db.brokenSave = { save = broken, error = ns.loadError, time = type(time) == "function" and time() or nil }
+  adopt(db, events)
+  if ns.Earn then pcall(ns.Earn.Init) end
+  say(NAME .. ": a new game has started. The old save is kept inside it.")
+  return true
+end
+
 ---------------------------------------------------------------------------------------------------
 -- Slash commands
 ---------------------------------------------------------------------------------------------------
@@ -61,6 +109,8 @@ local function printHelp()
   say("  |cffffd100/pp|r or |cffffd100/peons|r: open or close the window")
   say("  |cffffd100/pp reset window|r: put the window back in the middle at its default size")
   say("  |cffffd100/pp candles|r: how many Candles you have and how full the meter is")
+  say("  |cffffd100/pp guide|r: how to play")
+  say("  |cffffd100/pp report|r: a report on any problem, ready to copy and send")
   say("  |cffffd100/pp check|r: test this client (art, models, APIs) and save a report; |cffffd100/pp check sound|r also tests sounds")
   say("  |cffffd100/pp help|r: this list")
   say("  Esc closes the window. A run in progress is always saved.")
@@ -82,6 +132,16 @@ local function slash(msg)
   elseif msg == "candles" or msg == "candle" then
     local line = UI.Data and UI.Data.currencyLine and UI.Data.currencyLine()
     say(NAME .. ": " .. (line or "the saved game is not loaded."))
+  elseif msg == "report" or msg == "bug" then
+    local report = ns.ReportUI
+    if not (report and report.Show and report.Show()) then say(NAME .. ": the problem report could not open.") end
+  elseif msg == "guide" or msg == "how to play" or msg == "howto" then
+    local help = ns.Screens and ns.Screens.help
+    if help and type(help.create) == "function" and UI.Show then
+      UI.Show("help")
+    else
+      say(NAME .. ": How to play is not in this build yet. The README has the rules.")
+    end
   elseif msg == "check" or msg == "check sound" or msg == "selfcheck" then
     local check = ns.SelfCheck
     if not check then

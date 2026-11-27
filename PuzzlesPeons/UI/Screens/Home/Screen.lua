@@ -177,6 +177,43 @@ local function create(parent)
   f.problem:SetPoint("TOP", 0, -120)
   f.problem:SetJustifyH("CENTER")
   f.problem:Hide()
+  -- #121: the way on from a save that will not load. The report has the whole error; a new game keeps the old save.
+  f.problemReport = W.Button(f, {
+    text = "Copy the error", width = 150, height = 28,
+    tooltip = "Copy the error", tooltipBody = "Opens the problem report, with the whole error, ready to copy.",
+    onClick = function() if ns.ReportUI then ns.ReportUI.Show() end end,
+  })
+  f.problemReport:SetPoint("TOPRIGHT", f.problem, "BOTTOM", -G / 2, -G)
+  f.problemReport:Hide()
+  f.problemStart = W.Button(f, {
+    text = "Start a new game", width = 150, height = 28, style = "danger",
+    tooltip = "Start a new game", tooltipBody = "Starts again from the beginning. The old save is kept inside the new one.",
+    onClick = function() f:ConfirmStartOver() end,
+  })
+  f.problemStart:SetPoint("TOPLEFT", f.problem, "BOTTOM", G / 2, -G)
+  f.problemStart:Hide()
+
+  function f:ConfirmStartOver()
+    W.Confirm({
+      title = "Start a new game?",
+      text = "Your old save is kept inside the new one, so it can be recovered later.",
+      acceptText = "Start over", danger = true,
+      onAccept = function()
+        local ok, why = false, "this build cannot start over"
+        if ns.StartOver then ok, why = ns.StartOver() end
+        if ok then
+          UI.Show(UI.Route())
+        else
+          why = tostring(why or "")
+          if #why > 150 then why = why:sub(1, 147) .. "..." end
+          self.problem:SetText("A new game could not be started.\n\n" .. why ..
+            "\n\nYour saved progress was not changed.")
+          self.problemStart:Hide()
+          W.Sound("error")
+        end
+      end,
+    })
+  end
 
   -- Which cards show their Heroic face: [dungeon key] = true. Kept while the window lives.
   f.heroicOn = {}
@@ -334,6 +371,10 @@ local function create(parent)
       if type(now) == "number" then D.game("adventurerDay", math.floor(now / 86400), now) end
     end
     self.problem:SetShown(not hasCore)
+    -- #121: the problem panel's buttons, only for a save that failed to load (not for a build without its core).
+    local broken = not hasCore and ns.loadError ~= nil
+    self.problemReport:SetShown(broken and ns.ReportUI ~= nil)
+    self.problemStart:SetShown(broken and ns.CanStartOver ~= nil and ns.CanStartOver())
     self.list:SetShown(hasCore)
     self.team:SetShown(hasCore)
     self.gold:SetShown(hasCore)
@@ -359,7 +400,10 @@ local function create(parent)
       if self.RefreshDaily then self:RefreshDaily(nil) end
       if self.RefreshEvent then self:RefreshEvent(nil) end
       if self.RefreshTournament then self:RefreshTournament(nil) end -- #93
-      self.problem:SetText("Puzzles & Peons could not load its game data.\n\n" .. tostring(ns.loadError or "") ..
+      -- #121: a long Lua error is cut short here; the problem report has all of it.
+      local err = tostring(ns.loadError or "")
+      if #err > 150 then err = err:sub(1, 147) .. "..." end
+      self.problem:SetText("Puzzles & Peons could not load its game data.\n\n" .. err ..
         "\n\nYour saved progress was not changed.")
       return
     end
