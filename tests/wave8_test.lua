@@ -1,6 +1,6 @@
 local T, ns = ...
 -- Wave 8 integration (#81/#82 with #83/#80): the Next line at the cap (Goals "atCap" and "spend" read Game.capSinks),
--- one Rested run for a save migrated to v13, and the away page's caps line.
+-- Rested runs for a save migrated to v13 (#100: all three), and the away page's caps line.
 local Game, Goals, Save = ns.Game, ns.Goals, ns.Save
 
 -- 2026-11-24 18:00 UTC (onboarding_test's clock).
@@ -159,28 +159,29 @@ local function v12Db(withRank, rest)
   return db
 end
 
-T.test("wave 8 rested: a migrated v12 save gets one Rested run, once", function()
+T.test("wave 8 rested (#100): a migrated v12 save gets all three Rested runs, once", function()
   local db = Save.migrate(v12Db(true, 0))
   local p = db.profile
   T.eq(db.version, Save.CURRENT)
-  T.eq(p.adventurerRank.rest, REST_RUN)
-  T.eq(ns.Rank.summary(p).restedRuns, 1)
+  T.eq(p.adventurerRank.rest, 3 * REST_RUN)
+  T.eq(ns.Rank.summary(p).restedRuns, 3)
   T.eq(p.restWelcome, nil, "the marker is spent")
-  -- A reload (migrate again on the current version) adds nothing.
+  -- A reload (migrate again on the current version) pays nothing again: a run spent stays spent.
+  p.adventurerRank.rest = REST_RUN
   Save.migrate(db)
   T.eq(db.profile.adventurerRank.rest, REST_RUN)
 end)
 
-T.test("wave 8 rested: on top of what the save held, never past the three-run cap", function()
+T.test("wave 8 rested (#100): a full bar whatever the save held, never past the three-run cap", function()
   local db = Save.migrate(v12Db(true, REST_RUN + 100))
-  T.eq(db.profile.adventurerRank.rest, 2 * REST_RUN + 100)
+  T.eq(db.profile.adventurerRank.rest, 3 * REST_RUN)
   db = Save.migrate(v12Db(true, 3 * REST_RUN))
   T.eq(db.profile.adventurerRank.rest, 3 * REST_RUN)
 end)
 
 T.test("wave 8 rested: a save older than the rank record gets it too; a new save does not", function()
   local db = Save.migrate(v12Db(false))
-  T.eq(db.profile.adventurerRank.rest, REST_RUN)
+  T.eq(db.profile.adventurerRank.rest, 3 * REST_RUN)
   local fresh = newDb()
   T.eq(fresh.profile.adventurerRank and fresh.profile.adventurerRank.rest or 0, 0)
   T.eq(fresh.profile.restWelcome, nil)
