@@ -12795,6 +12795,7 @@ scenario('helperactive115', "#115: a borrowed helper's active (Living Flame) aft
   }
   const w115 = qa.lua1('local w = PuzzlesPeonsDB.inputWatch; if not w then return "none" end local l = w.last; return w.count .. " " .. l.what .. " | " .. l.state .. " | " .. l.action .. " | " .. l.events .. " | " .. tostring(l.focus)');
   qa.check(w115 === 'none', `the input watchdog never had to step in (${w115})`);
+  if (qa.runExists()) qa.checkIdle('battle idle after the helper actives');
 });
 
 // Fault injection: each stuck state the real client might reach, set from Lua, then real presses on the board.
@@ -12836,7 +12837,7 @@ scenario('watchdog115', '#115: the input watchdog recovers each stuck board stat
   }
   // Timed: busy left on with nothing playing and no press at all is put back after about 2 s.
   if (qa.runExists()) {
-    qa.lua1(`local S = ${S115}; S.busy = true; S.skip:Show(); S.view:SetInputEnabled(false) return 1`);
+    qa.lua1(`local S = ${S115}; S.busy = true; S.skip:Show(); S.view:SetInputEnabled(false); PP_NS.BattleUI.watchWake() return 1`);
     qa.advance(1500);
     qa.check(qa.lua1(`return ${S115}.busy`) === true && record() === 'none', 'busy timer: nothing happens before 2 s');
     qa.advance(1000);
@@ -12878,6 +12879,7 @@ scenario('watchdog115', '#115: the input watchdog recovers each stuck board stat
     clear();
   }
   qa.check(qa.lua1('return PuzzlesPeonsDB.inputWatch == nil') === true, 'no record left behind');
+  if (qa.runExists()) qa.checkIdle('battle idle after the watchdog checks (its ticker sleeps)');
 });
 
 const finish = () => {

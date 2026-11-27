@@ -530,6 +530,9 @@ export class World {
   mouseDown(x, y, button = 'LeftButton') {
     if (x !== undefined) { const [sx, sy] = this.fromUI(x, y); this.cursor = { x: sx, y: sy }; this.updateMouseFocus(); }
     this.buttonsDown.add(button);
+    // The client's GLOBAL_MOUSE_DOWN / GLOBAL_MOUSE_UP (SystemDocumentation) fire for every press, whatever frame takes it.
+    // Their order against the frame's own OnMouseDown is unverified; the emulator fires them first.
+    this.fireEvent('GLOBAL_MOUSE_DOWN', button);
     const f = this.hitTest();
     this.mouseDownFrames.set(button, f);
     if (!f) { this.setEditFocus(null); this.afterExternalCall(); return null; }
@@ -551,6 +554,7 @@ export class World {
   mouseUp(x, y, button = 'LeftButton') {
     if (x !== undefined) { const [sx, sy] = this.fromUI(x, y); this.setCursorScreen(sx, sy); }
     this.buttonsDown.delete(button);
+    this.fireEvent('GLOBAL_MOUSE_UP', button);
     const f = this.mouseDownFrames.get(button);
     this.mouseDownFrames.delete(button);
     if (this.sliderDrag && button === 'LeftButton') this.sliderDrag = null;

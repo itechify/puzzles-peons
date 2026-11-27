@@ -15,7 +15,8 @@ local ADDON, ns = ...
 --   refused:* a press on the board that the view turned away while the battle was idle (the view's reason)
 --   noPress   two presses in a row over the board, with the battle idle, that the board never received
 --             (the record names the frame under the cursor)
--- The ticker runs on a frame of its own, so a stuck view or sequencer cannot stop it.
+-- The ticker runs on a frame of its own, so a stuck view or sequencer cannot stop it, and only while there is something
+-- to watch: it sleeps once the battle has been idle and clean for a few seconds.
 local BU = ns.BattleUI
 local Battle = ns.Screens.battle
 local S
@@ -161,14 +162,16 @@ end
 
 ------------------------------------------------------------------------ the ticker
 
+-- The ticker sleeps while the battle is idle and clean (no OnUpdate runs then, like the rest of the window). It wakes
+-- on the events every stuck state starts from: setBusy (a presentation begins or ends, Sync.lua), a press on the board
+-- (Board.lua) and the client's GLOBAL_MOUSE_DOWN. It goes back to sleep after TAIL clean seconds.
+local TAIL = 3
+
 local timers = {}
-local press = nil       -- a press seen starting over the board: { presses = view.presses before it, t, focus }
-local lastPresses = 0   -- view.presses at the last frame with the button up (the board's OnMouseDown runs before this
-                        -- frame's OnUpdate sees the button down, so the count from before the press is kept here)
+local press = nil       -- a press seen starting over the board while idle: { at = GetTime(), t, focus }
 local missed = 0        -- presses in a row the board never received
-local wasDown = false
 local seqMark, seqSince = nil, 0
-local acc = 0
+local acc, clean = 0, 0
 
 -- Counts how long `cond` has held; trips `what` once it has held for `limit` seconds.
 local function hold(what, cond, dt, limit)
@@ -190,63 +193,59 @@ local function resetTimers()
   seqMark, seqSince = nil, 0
 end
 
-local function watchPress(dt)
+-- A press that started over the board while idle: did the board's own OnMouseDown run for it? The view stamps
+-- lastPressAt there. GLOBAL_MOUSE_DOWN may come before or after it in the same frame, so the stamp is compared by time.
+local function checkPress(dt)
+  if not press then return end
+  press.t = press.t + dt
+  if press.t < PRESS_WAIT then return end
   local v = S.view
-  local down = IsMouseButtonDown and IsMouseButtonDown("LeftButton") or false
-  if down and not wasDown and v.presses == lastPresses and idle() and v.frame:IsVisible() and v.frame:IsMouseOver() then
-    local f = focusFrame()
-    -- A frame from outside the addon over the board (another window) takes the press on purpose.
-    if f == nil or ours(f) then press = { presses = lastPresses, t = 0, focus = f } end
-  end
-  wasDown = down
-  if not down then lastPresses = v.presses end
-  if press then
-    press.t = press.t + dt
-    if press.t >= PRESS_WAIT then
-      if v.presses == press.presses and not v:IsDragging() then
-        missed = missed + 1
-        if missed >= 2 then
-          missed = 0
-          trip("noPress", { focus = describe(press.focus) })
-        end
-      else
-        missed = 0
-      end
-      press = nil
+  local got = v.lastPressAt ~= nil and v.lastPressAt >= press.at - 0.05
+  if not got and not v:IsDragging() then
+    missed = missed + 1
+    if missed >= 2 then
+      missed = 0
+      trip("noPress", { focus = describe(press.focus) })
     end
+  else
+    missed = 0
   end
+  press = nil
 end
 
+-- Returns true while there is still something to watch.
 local function check(dt)
   if not watching() then
     resetTimers()
     press, missed = nil, 0
-    return
+    return false
   end
   local s = S
   local v = s.view
   local seq = s.seq
+  checkPress(dt)
   local alive = seq.running and not seq.finishing
-  if hold("busy", s.busy and not alive, dt, GRACE) then return end
-  -- A presentation that sits on one step: the step (head) and the time left in it stop changing.
+  if hold("busy", s.busy and not alive, dt, GRACE) then return true end
+  -- A presentation that sits on one step: the step (head) and the step itself stop changing.
   if s.busy and alive then
     local mark = tostring(seq.head) .. ":" .. tostring(seq.current)
     if mark ~= seqMark then seqMark, seqSince = mark, 0 else seqSince = seqSince + dt end
     if seqSince >= STALL then
       seqMark, seqSince = nil, 0
       trip("stalled")
-      return
+      return true
     end
   else
     seqMark, seqSince = nil, 0
   end
   local quiet = not s.busy and not seq.running
-  if hold("input", quiet and not v.inputEnabled, dt, GRACE) then return end
+  if hold("input", quiet and not v.inputEnabled, dt, GRACE) then return true end
   local canAsk = IsMouseButtonDown ~= nil
   local btn = canAsk and IsMouseButtonDown("LeftButton")
-  if hold("drag", canAsk and v.dragging and not btn, dt, GRACE) then return end
-  if hold("anim", quiet and not v.dragging and (v:IsAnimating() or v.resolving), dt, GRACE) then return end
-  if hold("asleep", v:IsAnimating() and v.frame:GetScript("OnUpdate") == nil, dt, 0.5) then return end
+  if hold("drag", canAsk and v.dragging and not btn, dt, GRACE) then return true end
+  if hold("anim", quiet and not v.dragging and (v:IsAnimating() or v.resolving), dt, GRACE) then return true end
+  if hold("asleep", v:IsAnimating() and v.frame:GetScript("OnUpdate") == nil, dt, 0.5) then return true end
+  return next(timers) ~= nil or press ~= nil or s.busy or seq.running or v.dragging or v:IsAnimating()
 end
 
 -- An error in the watchdog itself goes to the client's handler a few times per session at most, never every frame.
@@ -258,16 +257,41 @@ local function report(err)
   if h then pcall(h, err) end
 end
 
+local function sleep()
+  local f = S and S.watch
+  if f then f:SetScript("OnUpdate", nil) end
+  acc, clean = 0, 0
+end
+
 local function onUpdate(_, elapsed)
   if not S then return end
-  local ok, err = pcall(watchPress, elapsed)
-  if not ok then report(err) end
   acc = acc + elapsed
   if acc < TICK then return end
   local dt = acc
   acc = 0
-  ok, err = pcall(check, dt)
-  if not ok then report(err) end
+  local ok, more = pcall(check, dt)
+  if not ok then report(more); more = false end
+  if more then clean = 0 else clean = clean + dt end
+  if clean >= TAIL or not watching() then sleep() end
+end
+
+-- Starts the ticker (it stops itself once the battle has been idle and clean for TAIL seconds).
+function BU.watchWake()
+  local f = S and S.watch
+  if not f then return end
+  clean = 0
+  if not f:GetScript("OnUpdate") then f:SetScript("OnUpdate", onUpdate) end
+end
+
+local function onEvent(_, event, button)
+  if event ~= "GLOBAL_MOUSE_DOWN" or button ~= "LeftButton" or not S then return end
+  local v = S.view
+  if not (idle() and v.frame:IsVisible() and v.frame:IsMouseOver()) then return end
+  local f = focusFrame()
+  -- A frame from outside the addon over the board (another window) takes the press on purpose.
+  if f ~= nil and not ours(f) then return end
+  press = { at = now(), t = 0, focus = f }
+  BU.watchWake()
 end
 
 -- Built by Battle.create (Screen.lua): a child of the battle frame, so it runs only while the battle shows.
@@ -275,6 +299,12 @@ function BU.buildWatch(s)
   local f = CreateFrame("Frame", nil, s.frame)
   f:SetSize(1, 1)
   f:SetPoint("TOPLEFT", s.frame, "TOPLEFT", 0, 0)
-  f:SetScript("OnUpdate", onUpdate)
+  f:SetScript("OnEvent", function(...)
+    local ok, err = pcall(onEvent, ...)
+    if not ok then report(err) end
+  end)
+  -- GLOBAL_MOUSE_DOWN is in this client (SystemDocumentation); without it only the press-never-arrived check is lost.
+  local valid = not (C_EventUtils and C_EventUtils.IsEventValid) or C_EventUtils.IsEventValid("GLOBAL_MOUSE_DOWN")
+  if valid then pcall(f.RegisterEvent, f, "GLOBAL_MOUSE_DOWN") end
   s.watch = f
 end

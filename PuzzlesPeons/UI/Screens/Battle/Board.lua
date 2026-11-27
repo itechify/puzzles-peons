@@ -66,6 +66,7 @@ local function buildView(s, cols, rows)
   -- The re-sync after that skip shows no one-time hint: the same press picks up an orb, which would
   -- hide it in the same frame and spend its flag unseen. It shows at the next idle instead.
   view.onBoardMouseDown = function()
+    if BU.watchWake then BU.watchWake() end   -- the input watchdog watches the drag this press starts (#115)
     if S.busy then
       S.pressSkip = true
       local ok, err = pcall(Battle._skip)
