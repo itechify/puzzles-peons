@@ -214,6 +214,12 @@ grade, contract, collection.
   click lights the medal, whose tooltip says which teams qualify.
 Before the chain is done, medal behaves as it always did and build is quiet.
 
+**Short forms (#99).** A late save fills Home, so the Next line usually has one line and shows its short form (the tooltip
+keeps the full sentence). The short forms keep what #99 adds: "Replay Scarlet Cathedral: about 33 more wins." ("for XP"
+makes way for the count), "Elwynn Forest medal Restricted: Team 4 qualifies.", "Build a team for the Restricted medal in
+Elwynn Forest.", "Evolve Kobold Miner: a new form.", "Win Heroic Scarlet Armory this week.", "Play this week's Ranking
+Tournament." The longest of each fits one line (`endgame99`).
+
 Before wave 8, #83's curve left a new team at level 7 in front of Ragefire Chasm (recommended 9) and a Train level cost
 1,675 against 565 to 965 gold in hand: the wave 8 integration walkthrough lost Ragefire's last stage 10 times in a row,
 and nothing on Home said to replay. Wave 8's early curve ("Progression and rewards") brings the team to each early dungeon

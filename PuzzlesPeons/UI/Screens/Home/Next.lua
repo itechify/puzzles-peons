@@ -46,6 +46,9 @@ local function goalShort(goal)
   if goal.kind == "medal" and goal.build and goal.target then -- #99: the team to build
     return "Build a team for the Restricted medal in " .. D.dungeonName(goal.target) .. "."
   end
+  if goal.kind == "medal" and goal.teamNamed and goal.team and goal.target then -- #99: the team that qualifies
+    return D.dungeonName(goal.target) .. " medal Restricted: Team " .. ns.Util.fmtInt(goal.team) .. " qualifies."
+  end
   if goal.kind == "medal" and goal.target and goal.medal then
     for _, m in ipairs(D.medals(goal.target)) do
       if m.id == goal.medal then
@@ -57,7 +60,7 @@ local function goalShort(goal)
     return "Evolve " .. D.name(goal.key) .. " before " .. (goal.heroic and "Heroic runs" or D.dungeonName(goal.dungeon)) .. "."
   end
   if goal.kind == "evolve" and goal.key and goal.into then -- #99: a new form
-    return "Evolve " .. D.name(goal.key) .. " into " .. D.name(goal.into) .. "."
+    return "Evolve " .. D.name(goal.key) .. ": a new form."
   end
   if goal.kind == "evolve" and goal.key then return D.name(goal.key) .. " can evolve! Open Team." end
   if goal.kind == "contract" and not goal.contract then return "Pick a recruitment contract." end
@@ -73,7 +76,12 @@ local function goalShort(goal)
   if goal.kind == "plus" and goal.key then return "Plus points for " .. D.name(goal.key) .. " in Upgrades." end
   if goal.kind == "replay" and goal.target then
     local _, stageName = D.stageOf(goal.target, goal.stage)
-    return "Replay " .. (stageName or D.dungeonName(goal.target)) .. " for XP."
+    local name = stageName or D.dungeonName(goal.target)
+    -- #99: the count stays on the line in its short form ("for XP" makes way for it: the longest fits one line).
+    if goal.wins then
+      return "Replay " .. name .. ": about " .. ns.Util.fmtInt(goal.wins) .. (goal.wins == 1 and " more win." or " more wins.")
+    end
+    return "Replay " .. name .. " for XP."
   end
   if goal.kind == "dungeon" and goal.target then
     -- #64: the next stage of an open dungeon, by its own name.

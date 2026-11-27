@@ -11214,7 +11214,7 @@ const behindScenario = (ctx, scale) => {
   qa.hoverRegion(`${HOME}.next`);
   qa.check(qa.containing('Click to start that stage.').length > 0, 'its tooltip says a click starts the stage');
   qa.unhover();
-  qa.check(qa.lua1('return PP_NS.HomeUI.goalShort(PP_NS.Game.nextGoal(PuzzlesPeonsDB))') === 'Replay Elwynn Forest for XP.', 'its short form');
+  qa.check(qa.lua1('return PP_NS.HomeUI.goalShort(PP_NS.Game.nextGoal(PuzzlesPeonsDB))') === 'Replay Elwynn Forest: about 1 more win.', 'its short form, with the count (#99)');
   // The click: the helper question first (this player has borrowed before, and the last helper is not on offer), then
   // Elwynn's main stage. Wave 8: the question picks the wandering adventurer whose leader skill suits the team best, so
   // "Start run" takes a helper.
@@ -12059,7 +12059,7 @@ const endgameScenario = (ctx, scale) => {
   toHome(qa);
   qa.check(goal() === `evolve|${evo}` && nextLine(qa) === `Next: ${core()}` && /^Next: Evolve .+ into .+ for [\d,]+ gold: a new form\.$/.test(nextLine(qa)) && fits(),
     `a new form from the bench leads the line (${goal()}: ${nextLine(qa)})`);
-  qa.check(/^Evolve .+ into .+\.$/.test(short()), `its short form (${short()})`);
+  qa.check(/^Evolve .+: a new form\.$/.test(short()), `its short form (${short()})`);
   qa.check(qa.lua1(`return ${HOME}.next.icon:GetTexture() == PP_NS.UI.Data.icon(PuzzlesPeonsDB.profile.collection[${evo}].key)`) === true, "the line shows the creature's icon");
   hint('Click to open the Team screen with it selected.', 'new form');
   qa.clickRegion(`${HOME}.next`, 'the Next line (new form)');
@@ -12110,6 +12110,7 @@ const endgameScenario = (ctx, scale) => {
   toHome(qa);
   qa.check(goal() === 'medal|elwynn' && nextLine(qa) === `Next: Elwynn Forest medal Restricted: ${restrictedText}. Team 3 qualifies.`,
     `a Fire creature on the active team: the line names Team 3 (${nextLine(qa)})`);
+  qa.check(short() === 'Elwynn Forest medal Restricted: Team 3 qualifies.', `its short form keeps the team (${short()})`);
   qa.lua1('PuzzlesPeonsDB.profile.teams[3] = {}; return 1');
   toHome(qa);
   qa.check(goal() === 'medal|elwynn' && nextLine(qa) === 'Next: Build a team with no Fire creatures for the Restricted medal in Elwynn Forest.' && fits(),
@@ -12136,6 +12137,14 @@ const endgameScenario = (ctx, scale) => {
     qa.check(fits() && nextLine(qa).startsWith('Next: '), `the longest ${kind} goal fits (${nextLine(qa)})`);
   }
   qa.lua1('PP_NS.Game.nextGoal = PP_END99_NG; PP_END99_NG = nil; return 1');
+  // The short forms (the line when Home has room for one line only, as on a late save) fit one line at their longest.
+  const oneLine = (text) => qa.lua1(`local t = ${HOME}.next.text; local keep = t:GetText(); t:SetText("Next: " .. ${JSON.stringify(text)})
+    local w = t:GetStringWidth() <= t:GetWidth() + 1; t:SetText(keep); return w`) === true;
+  for (const text of ["Replay The Searing Blade's Den: about 300 more wins.", 'Evolve Nightbane Shadow Weaver: a new form.',
+    'Scarlet Cathedral medal Restricted: Team 10 qualifies.', 'Build a team for the Restricted medal in Blackrock Depths.',
+    "Win Heroic The Searing Blade's Den this week.", "Play this week's Ranking Tournament.", 'Reach grade S in The Proving Grounds.']) {
+    qa.check(oneLine(text), `the short form fits one line: "${text}"`);
+  }
 
   // 6. The Heroic's click starts the Heroic run (last: it leaves Home).
   qa.lua1(`local p = PuzzlesPeonsDB.profile; p.economy.keys["heroic:blackrock_depths"] = nil

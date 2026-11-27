@@ -541,8 +541,9 @@ function S.medal(ctx)
           end
           local team = Goals.restrictedTeam(ctx, key)
           if team then
-            if team ~= (ctx.p.activeTeam or 1) then text = text .. " Team " .. fmtInt(team) .. " qualifies." end
-            return { kind = "medal", target = key, medal = m.id, team = team, text = text }
+            local named = team ~= (ctx.p.activeTeam or 1)
+            if named then text = text .. " Team " .. fmtInt(team) .. " qualifies." end
+            return { kind = "medal", target = key, medal = m.id, team = team, teamNamed = named or nil, text = text }
           end
         end
       end
