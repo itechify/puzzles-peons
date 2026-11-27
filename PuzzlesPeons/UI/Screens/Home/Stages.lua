@@ -224,7 +224,7 @@ local function createRow(panel, screen)
   if row.detail.SetWordWrap then row.detail:SetWordWrap(false) end
 
   row.start = W.Button(row, {
-    text = "Start", width = BTN_W, height = BTN_H, style = "primary", font = "small",
+    text = "Start", width = BTN_W, height = BTN_H, font = "small", -- the style: updateRow (#108)
     onClick = function()
       if row.key and row.stage then screen:StartRun(row.key, false, row.stage.runKey or row.key) end
     end,
@@ -238,7 +238,8 @@ local function createRow(panel, screen)
   return row
 end
 
-local function updateRow(row, s, key, state, run, h)
+-- primary (#108): this row's button is the list's one main button (see primaryStage).
+local function updateRow(row, s, key, state, run, h, primary)
   local D = UI.Data
   row.key, row.stage = key, s
   row:SetHeight(h)
@@ -305,6 +306,22 @@ local function updateRow(row, s, key, state, run, h)
     row.start:SetLabel(s.cleared and "Replay" or "Start")
     row.start:SetOn(true)
   end
+  row.start:SetStyle(primary and "primary" or "default")
+end
+
+-- #108 (audit F1): the stage key whose row has the list's one primary button, or nil. The stage the "Next:" line points
+-- at, when it points into this dungeon (a goal with no stage means the main stage, whose key is the dungeon's); else the
+-- stage the card plays, while it is open and not cleared. A Replay is never the main button by default.
+local function primaryStage(screen, key, stages)
+  local goal = HU.goalTarget and HU.goalTarget(screen) or nil
+  local want = (goal and goal.target == key and goal.kind ~= "heroic") and (goal.stage or key) or nil
+  for _, s in ipairs(stages) do
+    if want and s.key == want and s.open then return want end
+  end
+  for _, s in ipairs(stages) do
+    if s.current and s.open and not s.cleared then return s.key end
+  end
+  return nil
 end
 
 local function createPanel(screen)
@@ -378,6 +395,7 @@ local function refreshPanel(screen)
     ("Locked: clear " .. (state.unlockedBy or "the previous dungeon") .. " first"))
   Theme.SetColor(p.progress, done == #stages and "good" or "dim")
 
+  local primary = primaryStage(screen, key, stages)
   local n = math.min(#stages, MAX_ROWS)
   local room = LIST_H - HEAD_H - 6
   local h = math.min(ROW_MAX_H, math.floor((room - ROW_GAP * (n - 1)) / n))
@@ -386,7 +404,7 @@ local function refreshPanel(screen)
     if i <= n then
       row:ClearAllPoints()
       row:SetPoint("TOPLEFT", p, "TOPLEFT", G, -HEAD_H - (i - 1) * (h + ROW_GAP))
-      updateRow(row, stages[i], key, state, run, h)
+      updateRow(row, stages[i], key, state, run, h, primary ~= nil and stages[i].key == primary)
       row:Show()
     else
       row:Hide()

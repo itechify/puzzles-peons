@@ -409,7 +409,7 @@ local function createRow(parent, screen)
   if row.state.SetWordWrap then row.state:SetWordWrap(false) end
 
   row.start = W.Button(row, {
-    text = "Start", width = START_W, height = 28, style = "primary",
+    text = "Start", width = START_W, height = 28, -- the style follows the "Next:" line (updateRow)
     onClick = function() screen:StartRun(row.key, row.face ~= nil) end,
     onBlocked = function(_, reason)
       if reason then screen.message:Say(reason) end
@@ -476,6 +476,56 @@ end
 
 local NOTE = HU.LEADER_NOTE
 local placeNote = HU.placeLeaderNote
+
+-- #108 (audit F1): one main button on Home. The goal kinds whose target is a dungeon card.
+local TARGET_KINDS = { dungeon = true, rank = true, medal = true, replay = true, heroic = true }
+
+-- The "Next:" goal when it points at a dungeon, else nil. Home/Screen.lua sets screen.goal (UI.Data.nextGoal) before it
+-- fills the list, and List.lua and Next.lua read it the same way.
+local function goalTarget(screen)
+  local goal = screen and screen.goal
+  if goal and TARGET_KINDS[goal.kind] and goal.target then return goal end
+  return nil
+end
+HU.goalTarget = goalTarget
+
+-- The frontier card when the goal points at no dungeon: the same rule as the list's focus (Home/List.lua focusTarget).
+-- The last open chain dungeon not yet cleared, else the first open card not cleared, else nil (nothing new to play).
+local function frontierKey(screen)
+  local D = UI.Data
+  local items = screen and screen.list and screen.list.items
+  if not items then return nil end
+  local chain = {}
+  for _, def in ipairs(D.dungeons()) do
+    if not def.ranked then chain[D.dungeonKey(def) or ""] = true end
+  end
+  local frontier, first
+  for i = 1, #items do
+    local key = not items[i].section and D.dungeonKey(items[i]) or nil
+    if key and (chain[key] or not first) then
+      local state = D.dungeonState(key)
+      if state.unlocked and state.clears == 0 then
+        if chain[key] then frontier = key end
+        first = first or key
+      end
+    end
+  end
+  return frontier or first
+end
+
+-- Does this card's Start wear the primary style? Only when it does what the "Next:" line says: the Heroic face for a
+-- Heroic goal, the normal face playing the goal's stage for a stage goal. With no dungeon goal, the frontier card.
+local function startIsPrimary(screen, key, face, cur)
+  local goal = goalTarget(screen)
+  if goal then
+    if goal.target ~= key then return false end
+    if goal.kind == "heroic" then return face ~= nil end
+    if face then return false end
+    if goal.stage and cur then return goal.stage == cur.key end
+    return true
+  end
+  return face == nil and frontierKey(screen) == key
+end
 
 local function updateRow(row, def)
   local D = UI.Data
@@ -738,6 +788,8 @@ local function updateRow(row, def)
     row.start:SetLabel(played and "Replay" or "Start")
     row.start:SetOn(true)
   end
+  -- #108: rows are reused, so the style is set on every pass.
+  row.start:SetStyle(startIsPrimary(screen, key, face, cur) and "primary" or "default")
 end
 
 
