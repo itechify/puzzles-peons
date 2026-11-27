@@ -193,10 +193,12 @@ local function rewardLines(def, key, face)
   return lines
 end
 
--- The first medal still to earn, or nil.
-local function nextMedal(medals)
+-- The first medal still to earn, or nil. canRestrict(): may the Restricted medal be that one (#108); asked only when
+-- it comes up. When it may not, the next medal after it counts instead.
+local function nextMedal(medals, canRestrict)
   for i = 1, #medals do
-    if not medals[i].earned then return medals[i] end
+    local m = medals[i]
+    if not m.earned and (m.id ~= "restricted" or not canRestrict or canRestrict()) then return m end
   end
   return nil
 end
@@ -527,6 +529,21 @@ local function startIsPrimary(screen, key, face, cur)
   return face == nil and frontierKey(screen) == key
 end
 
+-- #108 (audit F3): the card's Restricted goal is worth a line only when a saved team can earn it. The active team is
+-- judged with its helper, as the run would be; nil from the core (it cannot say) counts as no.
+local function restrictedReachable(key)
+  local D = UI.Data
+  local check = D.restricted(key)
+  if check and check.met then return true end
+  for _, t in ipairs(D.teams and D.teams() or {}) do
+    if not t.empty and not t.active then
+      local other = D.restricted(key, t.index)
+      if other and other.met then return true end
+    end
+  end
+  return false
+end
+
 local function updateRow(row, def)
   local D = UI.Data
   -- #70: a row draws either a dungeon card or a section header (Home/Sections.lua).
@@ -696,7 +713,9 @@ local function updateRow(row, def)
     row.modText:SetHeight(LINE * 2)
   end
 
-  local medal = (not locked and state.clears > 0) and nextMedal(D.medals(key)) or nil
+  -- #108 (audit F3): the Restricted medal is a goal for this line only while a saved team passes its rule; the
+  -- card's tooltip and the medal's own still name it.
+  local medal = (not locked and state.clears > 0) and nextMedal(D.medals(key), function() return restrictedReachable(key) end) or nil
   -- The Heroic medal is not a goal for the normal face's state line.
   if medal and medal.id == "heroic" then medal = nil end
   if locked then
