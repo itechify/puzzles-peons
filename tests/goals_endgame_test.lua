@@ -315,3 +315,83 @@ T.test("after the chain: the Ranking Tournament when the team meets this week's 
   Goals.next(db, nowOpen)
   T.eq(p.tournament, nil)
 end)
+
+------------------------------------------------------------------------ Restricted medals after the chain
+
+-- A finished player with nothing else to do this week: every Heroic won, a tournament score, every Swift medal.
+local function idle(db)
+  local p = finished(db)
+  allHeroics(db, NOW)
+  local w = ns.Tournament.week(db, NOW)
+  p.tournament = { week = w.id, best = 900 }
+  for _, key in ipairs(ns.DungeonOrder) do
+    if not ns.Dungeons[key].ranked then p.medals[key].swift = true end
+  end
+  return p
+end
+
+T.test("after the chain: a Restricted medal is a goal only when a saved team meets its rule, and names that team", function()
+  local db = newDb()
+  local p = idle(db)
+  -- The level-50 team has no Fire creature: Elwynn's medal (No Fire) is the goal, as it was before #99.
+  local g = Goals.next(db, NOW)
+  T.eq({ g.source, g.kind, g.target, g.medal, g.team }, { "medal", "medal", "elwynn", "restricted", 1 })
+  T.eq(g.text, "Elwynn Forest medal Restricted: " .. ns.Dungeons.elwynn.medals.restricted.text .. ".")
+  -- A Fire creature in the active team: the medal is no longer a goal for team 1 ...
+  local team1 = p.teams[1]
+  local keep = p.collection[team1[2]].key
+  local fire
+  local keys = {}
+  for key, c in pairs(ns.Creatures) do if c.attr == "fire" and not c.limited then keys[#keys + 1] = key end end
+  table.sort(keys)
+  fire = keys[1]
+  p.collection[team1[2]].key = fire
+  -- ... but a saved team 3 without one is named.
+  p.teams[3] = { team1[1], team1[3], team1[4] }
+  g = Goals.next(db, NOW)
+  T.eq({ g.source, g.target, g.team }, { "medal", "elwynn", 3 })
+  T.eq(g.text, "Elwynn Forest medal Restricted: " .. ns.Dungeons.elwynn.medals.restricted.text .. ". Team 3 qualifies.")
+  -- No saved team qualifies: the line names what to build, below every goal that can be done now.
+  p.teams[3] = {}
+  g = Goals.next(db, NOW)
+  T.ok(not (g.source == "medal" and g.target == "elwynn" and g.medal == "restricted"), g.text)
+  local built = Goals.SOURCES.build(Goals.context(db, NOW))
+  T.eq({ built.kind, built.target, built.medal, built.build, built.rule }, { "medal", "elwynn", "restricted", true, "noFire" })
+  T.eq(built.text, "Build a team with no Fire creatures for the Restricted medal in Elwynn Forest.")
+  -- Obeyed: the team built, the medal is the goal; earned, the next dungeon's medal comes up.
+  p.collection[team1[2]].key = keep
+  T.eq(Goals.next(db, NOW).target, "elwynn")
+  p.medals.elwynn.restricted = true
+  T.ok(Goals.next(db, NOW).target ~= "elwynn")
+  -- Every rule has words for the build goal.
+  for _, key in ipairs(ns.DungeonOrder) do
+    local m = ns.Dungeons[key].medals and ns.Dungeons[key].medals.restricted
+    if m then
+      T.ok(Goals.BUILD[m.rule] ~= nil or m.rule == "smallTeam", key .. ": " .. tostring(m.rule))
+    end
+  end
+end)
+
+T.test("after the chain: the build goal ranks below a Proving Grounds grade and above the contract", function()
+  local db = newDb()
+  local p = idle(db)
+  local fireKeys = {}
+  for key, c in pairs(ns.Creatures) do if c.attr == "fire" and not c.limited then fireKeys[#fireKeys + 1] = key end end
+  table.sort(fireKeys)
+  for slot = 1, 5 do p.collection[p.teams[1][slot]].key = fireKeys[slot] end
+  -- Every other medal earned, so Elwynn's Restricted medal (No Fire) is the one left: build.
+  for _, key in ipairs(ns.DungeonOrder) do
+    if not ns.Dungeons[key].ranked and key ~= "elwynn" then p.medals[key].restricted = true end
+  end
+  local order = Goals.ORDER
+  local at = {}
+  for i, n in ipairs(order) do at[n] = i end
+  T.ok(at.grade < at.build and at.build < at.contract)
+  local g = Goals.next(db, NOW)
+  T.eq({ g.source, g.target }, { "build", "elwynn" })
+  -- Not before the chain is done: the medal is said as it always was (and the stage comes first anyway).
+  p.dungeons.blackrock_depths.clears = 0
+  T.eq(Goals.SOURCES.build(Goals.context(db, NOW)), nil)
+  local m = Goals.SOURCES.medal(Goals.context(db, NOW))
+  T.eq({ m.target, m.medal, m.team }, { "elwynn", "restricted", nil })
+end)

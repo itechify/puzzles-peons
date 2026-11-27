@@ -43,6 +43,9 @@ local function goalShort(goal)
   if goal.kind == "gold" and goal.gold then
     return fmt(goal.gold) .. " gold to spend: buy Supplies or train your team."
   end
+  if goal.kind == "medal" and goal.build and goal.target then -- #99: the team to build
+    return "Build a team for the Restricted medal in " .. D.dungeonName(goal.target) .. "."
+  end
   if goal.kind == "medal" and goal.target and goal.medal then
     for _, m in ipairs(D.medals(goal.target)) do
       if m.id == goal.medal then

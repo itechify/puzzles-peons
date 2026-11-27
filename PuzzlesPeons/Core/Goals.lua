@@ -31,8 +31,10 @@ local ADDON, ns = ...
 --   8. tournament #99, after the chain only: the Ranking Tournament, no score this week, the active team meets its rule.
 --   9. medal      a missing medal of an open dungeon (Heroic medals are not a goal).
 --  10. grade      the Proving Grounds' next grade, once a scored win set a best one.
---  11. contract   the recruitment contract (pick one, or its progress).
---  12. collection what is left: the collection count.
+--                 #99: after the chain a Restricted medal only when a saved team meets its rule.
+--  11. build      #99, after the chain only: the first Restricted medal no saved team meets, as the team to build.
+--  12. contract   the recruitment contract (pick one, or its progress).
+--  13. collection what is left: the collection count.
 -- Never: gold as a goal by itself (gold is spent through train, which needs room under the cap), and never an
 -- evolution of a creature that is not on the team while the chain has a frontier (after it, "forms" offers new forms).
 
@@ -509,13 +511,71 @@ function S.tournament(ctx)
   return { kind = "tournament", target = "tournament", rule = rule.id, text = text }
 end
 
+-- #99: the saved team that meets a dungeon's Restricted rule (Game.restrictedCheck, no helper): the active team when it
+-- does, else the lowest-numbered one that does; nil when none does.
+function Goals.restrictedTeam(ctx, key)
+  local Game = ns.Game
+  if not Game.restrictedCheck then return nil end
+  local function met(i)
+    if type(ctx.p.teams[i]) ~= "table" then return false end
+    local check = Game.restrictedCheck(ctx.db, key, i)
+    return type(check) == "table" and check.met == true
+  end
+  local active = ctx.p.activeTeam or 1
+  if met(active) then return active end
+  for i = 1, ns.Profile.teamCount(ctx.p) do
+    if i ~= active and met(i) then return i end
+  end
+  return nil
+end
+
+-- A missing medal of an open dungeon. #99: after the chain a Restricted medal is a goal only when a saved team meets
+-- its rule, and the line names that team when it is not the active one; otherwise "build" below says what to build.
 function S.medal(ctx)
   for _, key in ipairs(ns.DungeonOrder) do
     if ns.Profile.isUnlocked(ctx.p, key) then
       for _, m in ipairs(ns.Game.dungeonMedals(ctx.db, key)) do
         if not m.earned and m.id ~= "heroic" then -- Heroic medals are not a "Next:" goal (Revision 4)
-          return { kind = "medal", target = key, medal = m.id, text = ns.Dungeons[key].name .. " medal " .. m.name .. ": " .. m.desc .. "." }
+          local text = ns.Dungeons[key].name .. " medal " .. m.name .. ": " .. m.desc .. "."
+          if not (ctx.done and m.id == "restricted") then
+            return { kind = "medal", target = key, medal = m.id, text = text }
+          end
+          local team = Goals.restrictedTeam(ctx, key)
+          if team then
+            if team ~= (ctx.p.activeTeam or 1) then text = text .. " Team " .. fmtInt(team) .. " qualifies." end
+            return { kind = "medal", target = key, medal = m.id, team = team, text = text }
+          end
         end
+      end
+    end
+  end
+  return nil
+end
+
+-- #99: what a team needs for each Restricted rule, after "Build a team ".
+Goals.BUILD = {
+  noFire = "with no Fire creatures", noShadow = "with no Shadow creatures", noFrost = "with no Frost creatures",
+  noHealers = "with no healers", oneFamily = "of one family",
+}
+local function buildWhat(rule)
+  if rule == "smallTeam" then return "of " .. fmtInt(ns.Progression.SMALL_TEAM) .. " or fewer, helper included," end
+  return Goals.BUILD[rule]
+end
+
+-- #99, after the chain only: the first Restricted medal no saved team qualifies for, as the team to build. It ranks below
+-- the goals the player can act on now.
+function S.build(ctx)
+  if not ctx.done then return nil end
+  for _, key in ipairs(ns.DungeonOrder) do
+    local d = ns.Dungeons[key]
+    local m = d and d.medals and d.medals.restricted
+    local have = ctx.p.medals and ctx.p.medals[key]
+    if m and ns.Profile.isUnlocked(ctx.p, key) and not (type(have) == "table" and have.restricted)
+      and not Goals.restrictedTeam(ctx, key) then
+      local what = buildWhat(m.rule)
+      if what then
+        return { kind = "medal", target = key, medal = "restricted", build = true, rule = m.rule,
+          text = "Build a team " .. what .. " for the Restricted medal in " .. d.name .. "." }
       end
     end
   end
@@ -558,8 +618,9 @@ end
 
 -- #99: forms, heroic and tournament speak only after the chain (ctx.done). forms leads them, ahead of spend, whose
 -- limit break would bury it.
+-- "build" (#99) comes after the goals that can be done now and before the contract, which always has something to say.
 Goals.ORDER = { "prepare", "evolve", "frontier", "forms", "spend", "daily", "heroic", "tournament", "medal", "grade",
-  "contract", "collection" }
+  "build", "contract", "collection" }
 
 ---------------------------------------------------------------------------------------------------------------- feeding
 

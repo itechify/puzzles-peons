@@ -205,6 +205,13 @@ grade, contract, collection.
   meets this week's rule: "Ranking Tournament: your team fits this week's rule (No Fire). Play it for a grade and
   Candles." In an open week: "any team may enter this week." A click opens the tournament panel. The source reads
   `profile.tournament` and never creates it.
+- **medal**, after the chain: a Restricted medal is a goal only when a saved team meets its rule (`Goals.restrictedTeam`,
+  `Game.restrictedCheck` without a helper, the active team first). When that team is not the active one the line names it:
+  "... Team 3 qualifies." Swift medals are said as before.
+- **build** (after grade, before the contract, which always has something to say): the first Restricted medal no saved
+  team meets, as the team to build: "Build a team with no Fire creatures for the Restricted medal in Elwynn Forest." A
+  click lights the medal, whose tooltip says which teams qualify.
+Before the chain is done, medal behaves as it always did and build is quiet.
 
 Before wave 8, #83's curve left a new team at level 7 in front of Ragefire Chasm (recommended 9) and a Train level cost
 1,675 against 565 to 965 gold in hand: the wave 8 integration walkthrough lost Ragefire's last stage 10 times in a row,
