@@ -178,15 +178,14 @@ end
 --   news_caps, finale, away_*, caps_*   pages that must not come back
 --   open_*          a system that has opened stays open
 --   seen_*          the nav buttons' "new" dots
---   hint_<system>   the "New: the Bounty Board" notices (news, not a tip), for every Onboarding system
+-- The systems' notices (hint_<system>: "New: the Bounty Board") are cleared with the rest, as the 1.0 audit asks, so a
+-- system whose notice is a toast tells it once more.
 -- Returns how many flags it cleared.
 local KEEP = { drag = true, helperBorrowed = true, news_caps = true, finale = true }
 local KEEP_PREFIX = { "^away_", "^caps_", "^open_", "^seen_" }
 function D.tipFlagKept(k)
   if type(k) ~= "string" or KEEP[k] then return true end
   for _, pat in ipairs(KEEP_PREFIX) do if k:find(pat) then return true end end
-  local sys = k:match("^hint_(.+)$")
-  if sys and ns.Onboarding and ns.Onboarding.SYSTEMS and ns.Onboarding.SYSTEMS[sys] then return true end
   return false
 end
 

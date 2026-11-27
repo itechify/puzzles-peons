@@ -29,6 +29,20 @@ const TEXT_CHECK = `
   end
   return table.concat(bad, " | ")`;
 
+// Every button's label fits inside it with 5% to spare (a label has no box of its own, so the fit audit cannot see it).
+const LABELS = `
+  local bad = {}
+  local list = {}
+  for _, b in ipairs(${S}.topicButtons) do list[#list + 1] = b end
+  for _, b in ipairs({ ${S}.replay, ${S}.tips, ${S}.back, ${S}.finale }) do list[#list + 1] = b end
+  for _, b in ipairs(list) do
+    if b:IsVisible() then
+      local w, room = b.label:GetStringWidth(), b:GetWidth() - 8
+      if w * 1.05 > room then bad[#bad + 1] = b.label:GetText() .. " " .. math.floor(w) .. "/" .. math.floor(room) end
+    end
+  end
+  return table.concat(bad, " | ")`;
+
 let failed = 0;
 for (const scale of [1, 0.64]) {
   const tag = scale === 1 ? '100' : '064';
@@ -43,6 +57,8 @@ for (const scale of [1, 0.64]) {
   const tour = async (save) => {
     const bad = await h.lua(TEXT_CHECK);
     h.expect(bad === '', `${save}: the topics' text is filled and plain (${bad})`);
+    const labels = await h.lua(LABELS);
+    h.expect(labels === '', `${save}: every button label fits with 5% to spare (${labels})`);
     const keys = await topics();
     h.expect(keys.length === 9, `${save}: nine topics (${keys.join(',')})`);
     for (let i = 0; i < keys.length; i++) {
@@ -78,6 +94,14 @@ for (const scale of [1, 0.64]) {
     h.expect(await h.lua('return PP_NS.UI.CanRecruit() == false'), 'the Candle click cannot open Recruit');
     h.expect(await h.lua(`return ${S}.back:IsShown() and not ${S}.replay:IsShown() and not ${S}.tips:IsShown()`), 'only Back to the squads');
     await h.shot('starter-02-help', 200);
+    const startLabels = await h.lua(LABELS);
+    h.expect(startLabels === '', `starter help: every button label fits (${startLabels})`);
+    // The "?", Settings and /pp guide open "help": before a squad it switches to the nav-less name.
+    await h.lua('PP_NS.UI.Show("help", "candles") return 1');
+    await h.adv(200);
+    h.expect(await h.lua('return PP_NS.UI.current') === 'starterHelp', `UI.Show("help") before a squad becomes starterHelp`);
+    h.expect(await h.lua(`return ${S}.topicKey`) === 'candles', 'and keeps the asked topic');
+    h.expect(await h.lua('return PP_NS.UI.frame.nav:IsShown()') === false, 'still no nav strip');
     await fit('starter help');
     await h.click(`${S}.topicButtons[3]`);
     await h.unhover();
@@ -137,11 +161,11 @@ for (const scale of [1, 0.64]) {
     await h.adv(100);
     await h.unhover();
     const cleared = await h.lua(`local t = PP_NS.db.profile.tutorial; local bad = {}
-      for _, k in ipairs({ "helperHint", "active", "target", "hint_crank", "hint_badges", "shadowfang", "heroic_blightSkyfall" }) do if t[k] then bad[#bad + 1] = k end end
+      for _, k in ipairs({ "helperHint", "active", "target", "hint_crank", "hint_badges", "shadowfang", "heroic_blightSkyfall", "hint_bounties", "hint_ledger" }) do if t[k] then bad[#bad + 1] = k end end
       return table.concat(bad, ",")`);
     h.expect(cleared === '', `Show tips again clears every hint (left: ${cleared})`);
     const kept = await h.lua(`local t = PP_NS.db.profile.tutorial; local bad = {}
-      for _, k in ipairs({ "drag", "helperBorrowed", "news_caps", "finale", "away_v1_0", "caps_v1_0", "open_badges", "seen_bounties", "hint_bounties", "hint_ledger" }) do if t[k] ~= true then bad[#bad + 1] = k end end
+      for _, k in ipairs({ "drag", "helperBorrowed", "news_caps", "finale", "away_v1_0", "caps_v1_0", "open_badges", "seen_bounties" }) do if t[k] ~= true then bad[#bad + 1] = k end end
       return table.concat(bad, ",")`);
     h.expect(kept === '', `Show tips again keeps the rest (lost: ${kept})`);
     h.expect(await h.lua('return PP_NS.db.profile.tutorial.active == false and PP_NS.db.profile.tutorial.helperHint == false'), 'default flags go back to false');

@@ -104,6 +104,10 @@ local function vars()
   local chart = D.helpChart()
   local cycle, mutual = chartSentences(chart)
   local v = { cycle = cycle, mutual = mutual, strong = Util.fmtMult(chart.strong), weak = Util.fmtMult(chart.weak) }
+  -- "Fire, Frost and Nature": the circle the weak multiplier belongs to (a pair that beats each other has none).
+  local names = {}
+  for i, t in ipairs(chart.cycle) do names[i] = orbName(t) end
+  if #names > 1 then v.cycleNames = table.concat(names, ", ", 1, #names - 1) .. " and " .. names[#names] else v.cycleNames = names[1] end
   -- The base move time for this save (Combat.moveTime with no run: no leader, badge or buff).
   if C and C.moveTime then v.moveTime = num(C.moveTime(nil, D.setting("moveTime"))) end
   if C and C.comboMult then v.comboPct = fmtInt((C.comboMult(2) - 1) * 100) end
@@ -111,11 +115,19 @@ local function vars()
   v.massMin = "5"
   if Pr then
     v.teamSize, v.helperSlot, v.maxTeams = num(Pr.TEAM_SIZE), num(Pr.HELPER_SLOT), num(Pr.MAX_TEAMS)
+    -- This save's count (Adventurer Rank milestones add slots), and whether a milestone still adds one.
+    local p = D.profile()
+    if p and Pr.teamCount then
+      v.maxTeams = num(Pr.teamCount(p))
+      local most = Pr.MAX_TEAMS
+      for _, m in ipairs(ns.Rank and ns.Rank.MILESTONES or {}) do most = most + (m.teams or 0) end
+      v.teamsMore = Pr.teamCount(p) < most and " Adventurer Rank adds more." or ""
+    end
   end
   if ns.TeamConfig and ns.TeamConfig.ASSIST_PENALTY then v.assistCd = num(ns.TeamConfig.ASSIST_PENALTY) end
   if P then
     v.campPct, v.defeatPct = pct(P.CAMP_SHARE), pct(P.DEFEAT_SHARE)
-    v.evolveLevel, v.skillMax, v.limitMax = num(P.EVOLVE_LEVEL), num(P.SKILL_MAX), num(P.LIMIT_MAX)
+    v.skillMax, v.limitMax = num(P.SKILL_MAX), num(P.LIMIT_MAX)
   end
   if E and E.SOURCES then
     if E.SOURCES.heroic then v.heroicCandles = num(E.SOURCES.heroic.amount) end

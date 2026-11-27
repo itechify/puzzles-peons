@@ -17,16 +17,16 @@ local G = Theme.GRID
 local LINE = Theme.LINE
 local INNER = 400 - G * 2
 local TOP = -32                          -- under the header
-local LIST_W, ROW_H, ROW_GAP = 118, 26, 4
+local LIST_W, ROW_H, ROW_GAP = 128, 26, 4
 local PANEL_X = G + LIST_W + G
-local PANEL_W = 400 - G - PANEL_X        -- 258
+local PANEL_W = 400 - G - PANEL_X        -- 248
 local BUTTONS_Y = UI.NAV_H + G           -- the button row's bottom, above the nav strip
 local BUTTON_H = 28
 local PANEL_BOTTOM = BUTTONS_Y + BUTTON_H + 22   -- room for the message line between panel and buttons
 local PANEL_H = 660 + TOP - PANEL_BOTTOM
 local PAD = 12
 local TRACK_W = 6
-local TEXT_W = PANEL_W - PAD * 2 - TRACK_W - 6   -- 228
+local TEXT_W = PANEL_W - PAD * 2 - TRACK_W - 6   -- 218
 local CLIP_H = PANEL_H - PAD * 2
 local WHEEL = LINE * 3
 
@@ -405,6 +405,12 @@ local function buildTopics(f)
 end
 
 local function show(f, topicKey)
+  -- Before a squad is chosen Help has no nav strip: the "?", Settings and /pp guide open "help", so switch names.
+  local p = UI.Data.profile()
+  if UI.current == "help" and p and not p.starter and ns.Screens.starterHelp then
+    UI.Show("starterHelp", topicKey)
+    return
+  end
   f.message:Clear()
   buildTopics(f)
   f:RefreshButtons()
