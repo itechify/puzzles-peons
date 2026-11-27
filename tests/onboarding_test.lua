@@ -199,3 +199,62 @@ T.test("goals: a source fed in by another system takes its place in the order", 
   Goals.ORDER = saved
   T.ok(ok, tostring(err))
 end)
+
+------------------------------------------------------------------------ 1.0 (#119): replay the tutorial floor
+
+-- A veteran: the tutorial done, both tutorial-floor hints seen, a helper borrowed before, Elwynn and Westfall cleared.
+local function veteran()
+  local db = newDb("murloc")
+  local p = db.profile
+  p.tutorial.drag, p.tutorial.active, p.tutorial.target = true, true, true
+  p.tutorial.helperBorrowed, p.tutorial.helperHint = true, true
+  clear(p, "elwynn")
+  clear(p, "westfall")
+  T.openStages(p)
+  return db, p
+end
+
+T.test("replay: the button starts the tutorial run at once, on the tutorial dungeon's first stage", function()
+  local db, p = veteran()
+  T.eq(O.tutorialDungeon(), "elwynn")
+  local run, why = Game.replayTutorial(db, 7)
+  T.ok(run ~= nil, tostring(why))
+  T.ok(db.run ~= nil and db.run.tutorial ~= nil, "the run is the tutorial run")
+  T.eq(db.run.dungeon, "elwynn")
+  T.eq(db.run.stage, ns.Stages.runKey(ns.Stages.list("elwynn")[1]))
+  T.eq(db.run.borrowed, nil, "no helper rides along")
+  T.eq(p.tutorial.drag, false)
+  T.eq(p.tutorial.active, false, "the skill hint shows again")
+  T.eq(p.tutorial.target, false, "the target hint shows again")
+  T.eq(p.tutorial.helperBorrowed, true, "the helper record stays")
+  T.eq(p.tutorial.helperHint, true, "it is not a tips reset")
+  -- The first move teaches the drag again and the run carries on as the tutorial.
+  Game.submitMove(db, ns.Dungeons.elwynn.tutorial.path)
+  T.eq(p.tutorial.drag, true)
+end)
+
+T.test("replay: refused during a run and before a squad, and a refusal changes nothing", function()
+  local db, p = veteran()
+  T.ok(Game.startRun(db, "westfall", 3) ~= nil)
+  local runId = db.run.id
+  local run, why = Game.replayTutorial(db, 7)
+  T.eq(run, nil)
+  T.eq(why, "runInProgress")
+  T.eq(db.run.id, runId, "the run in progress is untouched")
+  T.eq({ p.tutorial.drag, p.tutorial.active, p.tutorial.target }, { true, true, true })
+
+  local fresh = Game.init(nil)
+  local r2, why2 = Game.replayTutorial(fresh, 7)
+  T.eq(r2, nil)
+  T.eq(why2, "noStarter")
+end)
+
+T.test("replay: a failed start puts the flags back", function()
+  local db, p = veteran()
+  p.teams[p.activeTeam] = {}
+  local run, why = Game.replayTutorial(db, 7)
+  T.eq(run, nil)
+  T.eq(why, "noTeam")
+  T.eq(db.run, nil)
+  T.eq({ p.tutorial.drag, p.tutorial.active, p.tutorial.target }, { true, true, true })
+end)
