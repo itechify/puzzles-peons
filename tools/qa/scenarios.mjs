@@ -6817,10 +6817,16 @@ scenario('evolutionart-small', 'evolution art and branch skills at minimum UI sc
 // Recruit draws (#43) and the continue after a defeat (#44): what Candles buy.
 const RECRUIT = 'PP_PROBE.screens.recruit';
 const giveCandles = (qa, n, key = 'qa') => qa.lua1(`PP_NS.Economy.grant(PuzzlesPeonsDB, "gift", "${key}", ${n}, 1795017600); PP_NS.UI.RefreshCurrency(); return 1`);
+// #106 set-up: own a copy of every creature of a rarity in the profile's pool, so a draw of that rarity is a duplicate
+// (the machine prefers creatures the player does not own).
+const ownRarity = (qa, r) => qa.lua1(`local p = PuzzlesPeonsDB.profile
+  for _, key in ipairs(PP_NS.Draws.pool(p).byRarity[${r}] or {}) do
+    if not PP_NS.Profile.lineEntry(p, key) then PP_NS.Profile.addCreature(p, key, "qa") end
+  end PP_NS.UI.Refresh(); return 1`);
 const drawsState = (qa) => qa.lua1('local d = PuzzlesPeonsDB.profile.draws; if not d then return "none" end return d.count .. "/" .. d.pity');
 const owned = (qa) => qa.lua1('local n = 0 for _ in pairs(PuzzlesPeonsDB.profile.collection) do n = n + 1 end return n');
-// The creature the saved generator will give next (the core's own roll on a copy of the state).
-const nextDraw = (qa) => qa.lua1(`local D = PP_NS.Draws; local d = PuzzlesPeonsDB.profile.draws; local pool = D.pool()
+// The creature the saved generator will give next (the core's own roll on a copy of the state, #106: on the profile's odds).
+const nextDraw = (qa) => qa.lua1(`local D = PP_NS.Draws; local d = PuzzlesPeonsDB.profile.draws; local pool = D.pool(PuzzlesPeonsDB.profile)
   local forced = d.pity >= D.PITY - 1 and D.TOP or nil
   local key = D._roll(pool, PP_NS.RNG.new(d.rng), forced)
   return PP_NS.Creatures[key].name`);
@@ -6862,7 +6868,7 @@ scenario('recruit', 'recruit draws (#43, #55) through the real UI: the Recruit n
   qa.advance(200);
   qa.check(drawsState(qa) === 'none' && qa.lua1(`return ${RECRUIT}.reveal:IsShown()`) === false, 'a click without Candles draws nothing');
   // The pool on screen is the core's pool, row for row, with the same rates.
-  const corePool = qa.lua1(`local out = {} for _, e in ipairs(PP_NS.Draws.pool().list) do
+  const corePool = qa.lua1(`local out = {} for _, e in ipairs(PP_NS.Draws.pool(PuzzlesPeonsDB.profile).list) do
     out[#out + 1] = PP_NS.Creatures[e.key].name .. "=" .. PP_NS.Describe.drawRate(e.rate) end return table.concat(out, ";")`);
   const shown = qa.lua1(`local out = {} for _, it in ipairs(${RECRUIT}.list.items) do out[#out + 1] = it.name .. "=" .. it.rate end return table.concat(out, ";")`);
   qa.check(shown === corePool && shown.split(';').length >= 20, `the list is the core's pool with its rates (${shown.split(';').length} rows)`);
@@ -6956,7 +6962,8 @@ scenario('recruit', 'recruit draws (#43, #55) through the real UI: the Recruit n
   qa.check(candles(qa) === 6, `6 Candles left (${candles(qa)})`);
 
   // --- #74: a duplicate raises the owned creature's skill and adds a spare copy.
-  const dupSeed = qa.lua1(`local D = PP_NS.Draws; local pool = D.pool(); local p = PuzzlesPeonsDB.profile
+  ownRarity(qa, 2); // #106: a duplicate comes once the rarity is all owned
+  const dupSeed = qa.lua1(`local D = PP_NS.Draws; local p = PuzzlesPeonsDB.profile; local pool = D.pool(p)
     for seed = 1, 5000 do
       local key = D._roll(pool, PP_NS.RNG.new(seed), nil)
       local e = PP_NS.Profile.findByKey(p, key)
@@ -6989,7 +6996,7 @@ scenario('recruit', 'recruit draws (#43, #55) through the real UI: the Recruit n
     const gold = qa.lua1(`local p = PuzzlesPeonsDB.profile
       for _, e in pairs(p.collection) do if PP_NS.Creatures[e.key].name == "${dupSeed.replace(/"/g, '\\"')}" then e.skill = PP_NS.Progression.skillCap(e.key) end end
       return p.gold`);
-    qa.lua1(`local D = PP_NS.Draws; local pool = D.pool(); local p = PuzzlesPeonsDB.profile
+    qa.lua1(`local D = PP_NS.Draws; local p = PuzzlesPeonsDB.profile; local pool = D.pool(p)
       for seed = 1, 5000 do
         if PP_NS.Creatures[D._roll(pool, PP_NS.RNG.new(seed), nil)].name == "${dupSeed.replace(/"/g, '\\"')}" then p.draws.rng = seed; break end
       end
@@ -7041,7 +7048,7 @@ const finalFrame = (qa) => qa.lua1(`local s = ${SHOW}; if not s:IsVisible() then
   local stars = 0 for i = 1, 4 do if s.stars[i]:IsVisible() then stars = stars + 1 end end
   return s.name:GetText() .. "|" .. stars .. "|" .. tostring(s.banner:IsShown()) .. "|" .. tostring(s.again:IsVisible() and s.done:IsVisible()) .. "|" .. string.format("%.2f", s.stage:GetAlpha()) .. "|" .. tostring(s.capsule:IsShown())`);
 // The creature the saved generator gives next, forced to one that passes \`test\` (Lua: key, e = owned entry).
-const seedNext = (qa, test) => qa.lua1(`local D = PP_NS.Draws; local pool = D.pool(); local p = PuzzlesPeonsDB.profile
+const seedNext = (qa, test) => qa.lua1(`local D = PP_NS.Draws; local p = PuzzlesPeonsDB.profile; local pool = D.pool(p)
   p.draws = p.draws or { pity = 0, count = 0 }
   local forced = p.draws.pity >= D.PITY - 1 and D.TOP or nil
   for n = 1, 5000 do
@@ -7168,6 +7175,7 @@ scenario('prize', "Gizzik's Prize-o-Matic (#55) through the real UI: the first v
 
   // --- A duplicate: no NEW!, the line says what it gave; Gizzik says so after.
   resetDial();
+  ownRarity(qa, 2); // #106: a duplicate comes once the rarity is all owned
   const dup = seedNext(qa, 'e and (e.skill or 0) < PP_NS.Progression.skillCap(key) and PP_NS.Creatures[key].rarity == 2');
   qa.clickRegion(`${RECRUIT}.draw`, 'Turn');
   qa.advance(SHOW_MS);

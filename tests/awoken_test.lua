@@ -231,9 +231,9 @@ end)
 
 T.test("a Candle draw duplicate reports the unlock on its recruit event", function()
   local db = newDb("murloc")
-  Economy.grant(db, "gift", "test", 200, NOW)
+  Economy.grant(db, "gift", "test", 1000, NOW) -- #106: draws prefer unowned creatures, so duplicates come later
   local found
-  for i = 1, 60 do
+  for i = 1, 200 do
     local ok, events = Draws.draw(db, NOW, 100 + i)
     T.ok(ok)
     for _, ev in ipairs(events) do

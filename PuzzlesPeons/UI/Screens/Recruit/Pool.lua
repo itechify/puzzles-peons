@@ -76,7 +76,8 @@ function R.CreatePool(screen, w, h)
   -- What a pull gives, and what a copy of an owned creature does instead.
   p.note = W.TextBlock(p, "small", inner - 4, LINE * 2, "text")
   p.note:SetPoint("TOPLEFT", G + 2, -G - 22 - (LINE + 2) * 2)
-  p.note:SetText("Each pull adds one creature. A copy of one you own raises its skill level, or pays a material once the skill is full.")
+  -- #106: the roll prefers creatures the player does not own; the rows show those odds (an owned one is 0%).
+  p.note:SetText("A pull gives a creature you do not own while that rarity still has one. Once you own them all, a copy raises its skill level, or pays a material at full skill.")
 
   local listH = LIST_ROWS * ROW_H + (LIST_ROWS - 1) * ROW_GAP
   p.list = W.ScrollList(p, {
