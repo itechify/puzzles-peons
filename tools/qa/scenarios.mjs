@@ -1166,7 +1166,13 @@ const goHome = (qa) => { qa.clickText('Dungeons'); qa.advance(200); };
 const pickerShown = (qa) => qa.lua1(`local p = ${HOME}.picker; return p ~= nil and p:IsShown()`) === true;
 // Scrolls the picker until the creature's card is on screen; returns its cell index.
 function pickerCell(qa, key) {
-  const idx = qa.lua1(`for i, o in ipairs(${HOME}.picker.list.items) do if o.key == "${key}" then return i end end return nil`);
+  const find = () => qa.lua1(`for i, o in ipairs(${HOME}.picker.list.items) do if o.key == "${key}" then return i end end return nil`);
+  let idx = find();
+  // #103: "New only" hides owned creatures; one click on it shows them all.
+  if (!idx && qa.lua1(`local p = ${HOME}.picker; return p.newOnly:IsVisible() and p.filtered == true`) === true) {
+    qa.clickRegion(`${HOME}.picker.newOnly`, 'New only (off)');
+    idx = find();
+  }
   if (!qa.check(!!idx, `the picker lists ${key}`)) return null;
   qa.lua1(`${HOME}.picker.list:ScrollTo(${idx} - 2); return 1`);
   return qa.lua1(`for i, c in ipairs(${HOME}.picker.list.cells) do if c:IsVisible() and c.option and c.option.key == "${key}" then return i end end return nil`);
@@ -1259,8 +1265,16 @@ scenario('contracts', 'Revision 2 UI on the real core: contract panel locked -> 
   qa.mustClickText('Choose a contract');
   qa.advance(100);
   qa.check(pickerShown(qa), 'the picker opens');
+  // #103: "New only" is on while new creatures remain: the list holds the unowned ones, and one click shows them all.
+  const newOnly = qa.lua1(`return #${HOME}.picker.list.items`);
+  const newCount = qa.lua1('local n = 0 for _, o in ipairs(PP_NS.Game.contractOptions(PuzzlesPeonsDB)) do if not o.owned then n = n + 1 end end return n');
+  qa.check(qa.lua1(`return ${HOME}.picker.newOnly:IsVisible() and ${HOME}.picker.newOnly.mark:IsShown()`) === true && newOnly === newCount
+    && qa.lua1(`for _, o in ipairs(${HOME}.picker.list.items) do if o.owned then return false end end return true`) === true,
+    `"New only" starts on and lists the ${newCount} new creatures (${newOnly})`);
+  qa.check(/^\d+ new of \d+\. Scroll with the mouse wheel\.$/.test(qa.lua1(`return ${HOME}.picker.note:GetText()`)), `the count line says how many are new (${qa.lua1(`return ${HOME}.picker.note:GetText()`)})`);
+  qa.clickRegion(`${HOME}.picker.newOnly`, 'New only');
   const options = qa.lua1(`return #${HOME}.picker.list.items`);
-  qa.check(options === qa.lua1('return #PP_NS.Game.contractOptions(PuzzlesPeonsDB)') && options > 9, `the picker lists every contract option (${options})`);
+  qa.check(options === qa.lua1('return #PP_NS.Game.contractOptions(PuzzlesPeonsDB)') && options > 9, `one click on New only lists every contract option (${options})`);
   qa.check(qa.lua1(`for _, o in ipairs(${HOME}.picker.list.items) do if PP_NS.Creatures[o.key].evolvedFrom then return false end end return true`) === true, 'no evolved form is offered');
   // Each visible card: tooltip with the creature's active and leader text and what the contract gives.
   const visible = qa.lua1(`local n = 0 for _, c in ipairs(${HOME}.picker.list.cells) do if c:IsVisible() then n = n + 1 end end return n`);

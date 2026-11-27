@@ -317,6 +317,21 @@ local function createPicker(f)
   shade.title = W.Text(box, "header", "Choose a contract", "gold")
   shade.title:SetPoint("TOP", 0, -12)
 
+  -- #103: "New only" lists the creatures not owned yet (and the current target). On by default while any remain; one
+  -- click turns it off to pick an owned creature, whose contract raises its skill level instead.
+  shade.newOnly = W.Checkbox(box, {
+    label = "New only", width = 92,
+    tooltip = "New only",
+    tooltipBody = { "Shows only the creatures you do not own yet.",
+      { "Turn it off to pick one you own: its contract raises its skill level instead.", "dim" } },
+    get = function() return shade.filtered == true end,
+    set = function(on)
+      f.contractNewOnly = on and true or false
+      W.Safe(f.FillPicker, f)
+    end,
+  })
+  shade.newOnly:SetPoint("TOPRIGHT", -G, -10)
+
   shade.intro = W.TextBlock(box, "small", PICK_W - 40, LINE * 2, "text")
   shade.intro:SetPoint("TOP", 0, -34)
   shade.intro:SetJustifyH("CENTER")
@@ -352,21 +367,52 @@ end
 local function addContractMethods(f)
   -------------------------------------------------------------------------------------------- contracts
 
+  -- #103: the picker's list under the "New only" filter: every option, or the unowned ones and the current target.
+  -- f.contractNewOnly is the player's choice for this session (nil: the default, on while any creature is new).
+  -- Returns the list, how many are new, and whether the filter is on.
+  local function pickerOptions(all, choice)
+    local new = 0
+    for _, o in ipairs(all) do if not o.owned then new = new + 1 end end
+    if new == 0 or choice == false then return all, new, false end
+    local out = {}
+    for _, o in ipairs(all) do
+      if not o.owned or o.current then out[#out + 1] = o end
+    end
+    return out, new, true
+  end
+  HU.contractPickerOptions = pickerOptions
+
+  -- Fills the open picker's list, its count line and the filter box.
+  function f:FillPicker()
+    local picker = self.picker
+    if not picker then return end
+    local all = UI.Data.contractOptions()
+    local options, new, filtered = pickerOptions(all, self.contractNewOnly)
+    picker.filtered = filtered
+    picker.newOnly:SetShown(new > 0)
+    picker.newOnly:Refresh()
+    if filtered then
+      picker.note:SetText(fmtInt(new) .. " new of " .. fmtInt(#all) .. ". Scroll with the mouse wheel.")
+    else
+      picker.note:SetText(fmtInt(#all) .. " creatures. Scroll with the mouse wheel.")
+    end
+    Theme.SetColor(picker.note, "dim")
+    picker.list:SetItems(options)
+    return options
+  end
+
   function f:OpenPicker()
     local D = UI.Data
     if D.contractsUnlocked() ~= true then return end
     self:CloseSupplies()
     if not self.picker then self.picker = createPicker(self) end
     local picker = self.picker
-    local options = D.contractOptions()
     local need, needBoss = D.contractNeeds()
     picker.intro:SetText("Every victory adds 1 progress, and every new medal 1 more. The creature joins you at " ..
       fmtInt(need) .. " (" .. fmtInt(needBoss) .. " for a 3-star creature).")
-    picker.note:SetText(fmtInt(#options) .. " creatures. Scroll with the mouse wheel.")
-    Theme.SetColor(picker.note, "dim")
     W.Tooltip.Hide()
     picker:Show()
-    picker.list:SetItems(options)
+    local options = self:FillPicker()
     -- Open on the current target, a couple of rows down so its neighbours show.
     local at = 0
     for i = 1, #options do
