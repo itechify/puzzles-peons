@@ -3645,7 +3645,7 @@ Gizlock with Rotgrip, and Princess Theradras.
 | Sandfury Witch Doctor (2 stars, Nature/Shadow; *Healing Ward*: heal 20% and 3 Heal orbs; *Voodoo Rites*: Nature HP x1.2, RCV x1.25, ATK x1.35) | 15%, on the stairs and in The Sacred Pool | |
 | Gahz'rilla (3 stars, Frost/Nature, Beast; *Freeze Solid*: delay 1 and 4 Frost orbs; *Pool Terror*: Beast HP x1.25, ATK x1.6) | the Mallet's floor (The Sacred Pool, the main stage) | the Mallet of Zul'Farrak, level 42, 3,400 gold: **Gahz'rilla, Sacred Hydra** (4 stars; *Hydra Storm*; *Sacred Hydra*: Beast HP x1.3, ATK x2, x2.6 at 5+ combos) |
 | Celebrian Dryad (2 stars, Holy/Nature, Beast; *Moonfire*: a x3 Holy strike and 3 Holy orbs; *Grove Ward*: Holy HP x1.2, ATK x1.5) | 15%, The Wicked Grotto, Earth Song Falls and Razorlash's floor | |
-| Celebras the Redeemed (3 stars, Nature/Holy, Elemental; *Cleansing Waters*: cleanse and heal 25%; *Redeemed Grove*: Nature HP x1.35, RCV x1.4) | Celebras the Cursed (The Wicked Grotto, the main stage) | review 2: a Nature essence, level 12, 1,000 gold (the generated boss forms' rule): **Celebras, Keeper of the Grove** (4 stars, his base's stats x1.6, Enhanced Nature Orbs added; *Clear Waters*: cleanse and heal 30%, cooldown 5; *Grove Reborn*: Elemental HP x1.1, Nature HP x1.35, RCV x1.4). See "Review 2: Celebras's form" |
+| Celebras the Redeemed (3 stars, Nature/Holy, Elemental; *Cleansing Waters*: cleanse and heal 25%; *Redeemed Grove*: Nature HP x1.35, RCV x1.4) | Celebras the Cursed (The Wicked Grotto, the main stage) | #105 (wave 11): level 45 (held at the 3-star cap of 40, as Theradras's is), the Scepter of Celebras (Maraudon's second first-clear trophy) and 4,000 gold: **Celebras, Keeper of the Grove** (4 stars, his base's stats x1.6, Enhanced Nature Orbs added; *Clear Waters*: cleanse and heal 30%, cooldown 5; *Clean Falls*: Elemental HP x1.35, RCV x1.4, ATK x2, x2.6 at 5 combos). See "#105 and #106" |
 | Princess Theradras (3 stars, Nature/Holy, Elemental; *Boulder*: a x5 Nature strike and 4 Nature orbs; *Earthen Kin*: Elemental HP x1.25, ATK x1.6) | Maraudon's last floor | the Gemshard Heart, level 45, 4,000 gold: **Theradras, Stone Queen** (4 stars; *Earthen Wrath*; *Stone Queen*: Elemental HP x1.35, ATK x2, x2.6 at 5+ combos) |
 
 Every leader is family- or colour-scoped, so each lead and helper pair stays under the x8 cap's check (`tests/balance_test.lua`).
@@ -4680,6 +4680,16 @@ and Kobold 4's 31.78, 37.63 and 40.55.
 - A save that already cleared Maraudon never gets the Scepter, which is a first-clear trophy, so its Celebras cannot evolve.
   A one-time repair in `Core/Save.lua` that grants the Scepter to a profile with a Maraudon clear and none in its bag would
   close it. That file is outside this ticket.
+
+**The form's cost on seed 3 (lead, measured after the merge).** Seed 3's default draw stream draws Celebras first. Against the fair base (the review's level-12 form, `SKILL_GATE=any`) and prefer-unowned with that level-12 form, the level-45 form costs about 3 hours on two squads:
+
+| Seed 3 | Base, level-12 form | Prefer-unowned, level-12 form | Shipped, level-45 form |
+|---|---|---|---|
+| Kobold, the Depths | 34.40 | 36.33 | 39.21 |
+| Murloc, the Downs / Uldaman / the Depths | 16.96 / 18.29 / 37.55 | 17.18 / 18.21 / 36.67 | 20.52 / 20.77 / 36.31 |
+| Peon, the Depths | 31.79 | 31.80 | 34.73 |
+
+The level-45 form stays: four other drawable 3-stars (Amnennar at 38, Archaedas, Gahz'rilla and Theradras at 40) already wait for their dungeon's trophy, and a cheap step for Celebras alone would make him the exception. Over all 36 runs the shipped tree is level with the fair base (in-band counts above). The general fix, keeping the late-trophy bosses out of the draw until their dungeon opens, is #113.
 
 ### #107: measured, not shipped (wave 11)
 
