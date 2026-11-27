@@ -31,6 +31,11 @@ local ADDON, ns = ...
 --     recruit, then its dropRate), so it comes back each year with the event. It is not in the draw pool or the contract
 --     list (Creatures `limited = <event key>`; Progression.contractable, Book.appearances only scan the chain and zones).
 --   * A gift on every win (Events.rollGift, on its own stream): gold or an item, flavoured by the event.
+--   * #102, two tiers, the way the daily dungeons have Lesser and Greater. Each event has two dungeons (spec.tiers): the
+--     Lesser (spec.dungeon, everything above) and the Greater (`tier = "greater"`), the same stages scaled to levels 30 to
+--     40. The Greater opens with its own gate (ns.EventGates.greater), keeps its own stage progress, clears and first-clear
+--     XP and gold, and pays no yearly Candles (the Lesser holds the year's budget). Its gift's gold is multiplied by the
+--     dungeon's `giftMult`, and the limited recruit won there (not a duplicate) joins at its `recruitLevel`.
 
 local Events = {}
 ns.Events = Events
@@ -38,8 +43,10 @@ ns.Events = Events
 local floor = math.floor
 
 Events.KIND = "event"
--- The clear that opens every event dungeon: the same as a Lesser daily (ns.DailyGates.lesser).
+-- The clear that opens every event dungeon: the same as a Lesser daily (ns.DailyGates.lesser). #102: the Greater tier's
+-- is ns.EventGates.greater (Events.gate).
 Events.GATE = "westfall"
+Events.TIERS = { "lesser", "greater" }
 Events.STAGE_CANDLES = 1
 Events.FINAL_CANDLES = 2
 -- How long an event's Candle keys block a repeat: a little past a year, so next year's window (a new key) pays again.
@@ -125,6 +132,32 @@ function Events.spec(key)
   if all[key] then return all[key] end
   if Events.isEvent(key) then return all[ns.Dungeons[key].event] end
   return nil
+end
+
+-- #102: the tier of an event dungeon: "lesser" | "greater", nil for a key that is not an event's.
+function Events.tierOf(dungeonKey)
+  if not Events.isEvent(dungeonKey) then return nil end
+  return ns.Dungeons[dungeonKey].tier == "greater" and "greater" or "lesser"
+end
+
+-- #102: is this an event's Greater tier?
+function Events.isGreater(dungeonKey)
+  return Events.tierOf(dungeonKey) == "greater"
+end
+
+-- #102: the dungeon key of an event's tier (by event key or either tier's dungeon key), or nil.
+function Events.tierDungeon(key, tier)
+  local spec = Events.spec(key)
+  if not spec then return nil end
+  if tier == "greater" then return spec.tiers and spec.tiers.greater or nil end
+  return spec.dungeon
+end
+
+-- #102: the clear that opens a tier ("lesser" when nil).
+function Events.gate(tier)
+  local gates = ns.EventGates
+  if type(gates) == "table" and gates[tier or "lesser"] then return gates[tier or "lesser"] end
+  return tier ~= "greater" and Events.GATE or nil
 end
 
 ------------------------------------------------------------------------ the calendar
@@ -227,24 +260,26 @@ local function cleared(p, key)
   return type(prog) == "table" and (tonumber(prog.clears) or 0) >= 1
 end
 
--- Is the event dungeon open for the profile (its gate cleared)? Read, never written, like a zone; the window is
+-- Is the event dungeon open for the profile (its tier's gate cleared)? Read, never written, like a zone; the window is
 -- checked separately (Events.canStart), so Stages.isOpen works without a clock. (A stored `unlocked` flag also opens it,
 -- for set-ups such as the sim's.)
 function Events.isOpen(p, dungeonKey)
   if not Events.isEvent(dungeonKey) then return false end
   local own = type(p) == "table" and type(p.dungeons) == "table" and p.dungeons[dungeonKey] or nil
   if type(own) == "table" and own.unlocked == true then return true end
-  return cleared(p, Events.GATE)
+  local gate = Events.gate(Events.tierOf(dungeonKey))
+  return gate ~= nil and cleared(p, gate)
 end
 
 -- Can a run of this event dungeon start now? true, or false and a reason: "noClock", "eventOver" (outside its window),
--- "eventLocked" (Westfall not cleared). Stage order is Stages.isOpen's, asked by Game.startRun after this.
+-- "eventLocked" (Westfall not cleared), "eventTierLocked" (#102: the Greater tier's gate not cleared). Stage order is
+-- Stages.isOpen's, asked by Game.startRun after this.
 function Events.canStart(p, dungeonKey, clock)
   if not Events.isEvent(dungeonKey) then return false, "unknownDungeon" end
   local date = ns.Daily and ns.Daily.date(clock) or nil
   if not date then return false, "noClock" end
   if not Events.liveOn(Events.spec(dungeonKey), date) then return false, "eventOver" end
-  if not Events.isOpen(p, dungeonKey) then return false, "eventLocked" end
+  if not Events.isOpen(p, dungeonKey) then return false, Events.isGreater(dungeonKey) and "eventTierLocked" or "eventLocked" end
   return true
 end
 
@@ -308,9 +343,10 @@ end
 
 -- The Candles a victory of an event run (run.event = { key, year }) would pay for its stage this event year, without
 -- recording anything: amount, event key, year, stage key. 0 for a stage already won that year, or for a run stamped with an
--- older year than the one on record.
+-- older year than the one on record. #102: 0 for a Greater run (the Lesser tier holds the year's Candles).
 function Events.yearlyCandles(p, run)
   local ev = type(run) == "table" and type(run.event) == "table" and run.event or nil
+  if ev and Events.isGreater(run.dungeon) then return 0 end
   local spec = ev and Events.spec(ev.key) or nil
   local year = ev and tonumber(ev.year) or nil
   if not (spec and year) then return 0 end
@@ -347,16 +383,18 @@ end
 ------------------------------------------------------------------------ the gift
 
 -- The gift a victory brings (on its own stream, run.giftRng, so combat, recruit and drop numbers do not move):
--- { name, gold } or { name, item }, or nil for a run that is not an event's. spec.gift:
+-- { name, gold } or { name, item }, or nil for a run that is not an event's. #102: a tier's `giftMult` multiplies the gold.
+-- spec.gift:
 --   { name, perFloor = gold }                       gold for each floor of the stage (the Lunar Festival's elder coins)
 --   { name, rolls = { { w, gold = n } | { w, item = key } | { w, item = "essence" } } }   one weighted roll
 function Events.rollGift(run)
   local spec = type(run) == "table" and Events.spec(run.dungeon) or nil
   local g = spec and spec.gift or nil
   if type(g) ~= "table" then return nil end
+  local mult = Events.giftMult(run.dungeon)
   if g.perFloor then
     local floors = #ns.Stages.floors(run)
-    return { name = g.name, gold = floor((tonumber(g.perFloor) or 0) * floors) }
+    return { name = g.name, gold = floor((tonumber(g.perFloor) or 0) * floors * mult) }
   end
   local rolls = type(g.rolls) == "table" and g.rolls or {}
   local total = 0
@@ -371,7 +409,7 @@ function Events.rollGift(run)
   end
   local out = { name = g.name }
   if chosen.gold then
-    out.gold = floor(tonumber(chosen.gold) or 0)
+    out.gold = floor((tonumber(chosen.gold) or 0) * mult)
   elseif chosen.item == "essence" then
     local order = ns.MaterialOrder or {}
     out.item = order[rng:int(1, math.max(1, #order))]
@@ -382,9 +420,26 @@ function Events.rollGift(run)
   return out
 end
 
+-- #102: the gift gold multiplier of an event dungeon's tier (1 for the Lesser).
+function Events.giftMult(dungeonKey)
+  local d = Events.isEvent(dungeonKey) and ns.Dungeons[dungeonKey] or nil
+  local m = d and tonumber(d.giftMult) or nil
+  return (m and m > 0) and m or 1
+end
+
+-- #102: the level the event's limited recruit joins at when a run of this dungeon wins it: the tier's `recruitLevel`, or
+-- nil (level 1, as any recruit). Only the event's own recruit.
+function Events.recruitLevel(dungeonKey, creatureKey)
+  local spec = Events.spec(dungeonKey)
+  if not (spec and creatureKey == spec.recruit) then return nil end
+  local lv = tonumber(ns.Dungeons[dungeonKey].recruitLevel)
+  if not lv or lv <= 1 then return nil end
+  return floor(lv)
+end
+
 ------------------------------------------------------------------------ listing
 
--- Every event dungeon key, in ns.EventOrder.
+-- Every event dungeon key, in ns.EventOrder (the Lesser tiers; #102: Events.tierDungeon gives the Greater).
 function Events.dungeons()
   local out = {}
   for _, key in ipairs(ns.EventOrder or {}) do

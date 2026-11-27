@@ -1000,6 +1000,26 @@ else
       end
     end
   end
+  -- #102: every holiday's Greater tier (levels 30, 35 and 40), appended after every row above so each older row keeps its
+  -- index and its seeds. Each stage with the chain's team at that level: the L30 stage like the Scarlet wings' rows
+  -- (Gnomeregan's helper), the L35 stage like Razorfen Downs' (the late recruit), the L40 stage like Zul'Farrak's (the
+  -- late recruit, limit-broken), every own member evolved. Labels read "event:<stage>_greater" (the Greater dungeon's
+  -- key for its last stage); the filter "_greater" picks them alone.
+  local GREATER_TEAM = { { arrive = "gnomeregan" }, { arrive = "scarlet_cathedral", late = true },
+    { arrive = "zul_farrak", late = true, limit = 10 } }
+  for _, key in ipairs(ns.EventOrder or {}) do
+    local spec, d = ns.EventDefs[key], EVENT_DAY[key] or EVENT94_DAY[key]
+    local gk = spec.tiers and spec.tiers.greater
+    local now = d and ns.Events._dayOf(d[1], d[2], d[3]) * 86400 + 18 * 3600
+    for i, st in ipairs((d and gk) and ns.Stages.list(gk) or {}) do
+      local t = GREATER_TEAM[i]
+      for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
+        CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = gk, event = true, stage = (not st.main) and st.key or nil,
+          level = st.recommended, arrive = t.arrive, helper = t.late and LATE_RECRUIT[starter] or HELPERS.gnomeregan[starter],
+          evolve = true, evolveAll = true, limit = t.limit, now = now }
+      end
+    end
+  end
 end
 
 -- Extra configurations are opt-in so the normal balance table stays identical.

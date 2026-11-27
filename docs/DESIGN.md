@@ -4054,6 +4054,48 @@ team at 20), on a day inside each window.
 They sit with #73's three (97 to 100% and a Kobold 83% on Lake Elune'ara). Children's Week plays shortest, as it should: its stages end in
 4.4 to 9.4 turns against 4.6 to 11.8 for the others.
 
+### Late rewards (#102)
+
+From the second whole-game review (finding 8): a level-47 team cleared the holiday stages (levels 9 to 20) in 3 to 7 moves,
+their recruits joined at level 1, a present held 200 gold for a player with 43,533, the Quartermaster sold Idols to a player
+with every awakening open, and the Tomes panel had nothing to feed once the team hit level 50.
+
+**The Greater tier.** Every holiday has a second tier, the way the dailies have Lesser and Greater. Each event has two
+dungeons (`spec.tiers`): the Lesser (the event as above) and the Greater (`<event dungeon>_greater`, `tier = "greater"`).
+The Greater has the same three stages, enemies and layout, scaled to levels 30, 35 and 40, and opens with a Gnomeregan
+clear (`ns.EventGates.greater`; Gnomeregan's recommended level is 30). It keeps its own stage progress, clears, best turns
+and first-clear XP and gold. Its XP and gold sit a little under the chain's lead-up stages at the same levels.
+
+| Greater stage | Level | Scale (boss) | Floor XP / gold | Boss XP / gold | First clear XP / gold |
+|---|---:|---|---|---|---|
+| First | 30 | 5.0 (4.0) | 115 / 48 | 175 / 135 | 190 / 340 |
+| Second | 35 | 7.0 (5.6) | 140 / 56 | 215 / 160 | 240 / 400 |
+| Last | 40 | 8.0 (6.2) | 165 / 68 | 250 / 205 | 420 / 500 |
+
+- **Candles.** The Greater tier pays none: no yearly Candle and no first-clear Candle. The Lesser tier still holds the
+  year's 36, and `Events.yearCandles` counts only it.
+- **The gift.** Its gold is 5 times the Lesser's (`giftMult`): a Winter Veil present holds 1,000 gold, the elders pay 200
+  a floor. Essences and Idols are unchanged.
+- **The recruit.** The limited recruit won on the Greater tier joins at level 30 (`recruitLevel`), not 1. A duplicate
+  levels nothing (it raises the skill as before), and a Lesser win still joins at level 1.
+- **Home.** The event panel has two tabs over the stage rows, "Lesser Lv 9 to 20" and "Greater Lv 30 to 40" ("Locked"
+  until Gnomeregan). A Greater stage row shows its first clear's gold where the Lesser row shows the year's Candles. The
+  Greater tier plays on the festival's painted stage.
+
+**Balance** (`bash tools/sim/par.sh 30 160 "greater L30|greater L35|greater L40"`). The 81 rows are appended after every
+older row, so the rest of the table is byte-identical. Each stage is played by the chain's team at that level: the L30 stage
+like the Scarlet wings' rows (Gnomeregan's helper), the L35 stage like Razorfen Downs' (the late recruit), the L40 stage
+like Zul'Farrak's (the late recruit, limit-broken), every own member evolved.
+
+| Greater stages (nine events, three squads) | Win % (lowest / mean) | Turns per win |
+|---|---|---|
+| L30 | 100 / 100 | 4.5 to 7.1 |
+| L35 | 90 / 99.1 | 4.4 to 7.9 |
+| L40 | 90 / 98.1 | 6.5 to 10.1 |
+
+The chain at the same levels: the Chapel Graves (L30) 100%, the Gong (L35) 100% and the Bone Pile (L36) 90 to 97%, the
+Basilisk Pit (L40) 100%.
+
 ## Wave 10 integration (#91, #92, #93, #94)
 
 **The chain.** Uldaman opens Zul'Farrak (42), then Maraudon (45), the Sunken Temple (48) and Blackrock Depths (50), the
