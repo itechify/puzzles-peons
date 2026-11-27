@@ -69,10 +69,30 @@ it, and trimming them would move wave 9's Kobold rows. Decide whether the shield
 in Maraudon's and the Depths' Heroics. The merge's bigger draw pool moved some main-chain hours (the Downs and Uldaman up
 to 2 hours on some seeds), with no tuning: see DESIGN "Wave 10 integration".
 
+Wave 11 (#99 to #106, 2026-11-27), the fixes from the second whole-game review (`docs/research/critiques/2026-11-26-whole-game-review-2.md`):
+- **The Next line (#99).** It counts the wins a replay still needs ("about 18 more wins until ..."). After the chain it leads with a new form, the week's Heroics and the tournament. A Restricted medal is a goal only when a saved team qualifies; otherwise the line names the team to build.
+- **Returning players (#100).** The away page tells a wave 9 save about the endgame, the tournament and the holidays. A migrated save gets 3 Rested runs, Home opens on the furthest uncleared dungeon, and the welcome-back Candles carry their time.
+- **The tournament (#101).** From week 2972 (Tue 2026-12-15) the rule and the boss come from shuffled blocks, so neither repeats the week before. Scores from that week go out as message version 2, so old and new clients never share a board. The panel offers "Use Team N", "Build a team" or "Change helper" when the team breaks the rule.
+- **Late rewards (#102).** Every holiday has a Greater tier (levels 30 to 40, after Gnomeregan, no Candles, presents x5, its recruit joins at 30). The Quartermaster hides the Idol while every awakening is open. The Tomes panel at the cap points to a bench creature.
+- **Polish (#103).** The festival banner hides until the event opens. "No helper yet" shows only before the first borrow. "Rank" became "grade" in the Proving Grounds. Endgame defeats name their floor's mechanic. The contract picker has "New only" and "Same again".
+- **Kobold (#104).** The Tunnel Breaker ships with its own model (display 129961). Its skill is Rockfall, named apart from the Deadmines' Cave-in. Kobold's endgame main stages may sit up to 15 points over the band (DESIGN, the Breaker's section).
+- **Draws and Celebras (#105, #106).**
+  - Draws prefer creatures you do not own: new creatures from draws went from 10 to 15 per run to 18 to 23, with no duplicates in the first three hours.
+  - The progress-gated pool was measured and reverted: every run's first 3-star became Hogger and the early chain ran fast.
+  - Celebras evolves like his Maraudon peers (his cap and the Scepter of Celebras, Maraudon's new second trophy). A save that cleared Maraudon before then gets the Scepter on its next normal Maraudon win.
+  - The economy model and the sim bot press a heal or cleanse whenever either helps (`SKILL_GATE=all` restores the old rule).
+- **The evolve confirm** names the skill a form trades away ("and Shore Up becomes Rockfall").
+- **Decisions.** The lead made #104 to #107's design calls from the PAD research, one commit each. They are recorded as the last comment on each issue.
+
+Known (wave 11):
+- **The endgame's hours depend mostly on the draws.** Over 36 runs (three draw streams a seed), the Depths land between 27.9 and 41.8 h, and 15 of 36 runs are in band.
+- **Duplicates are still 98 to 100% from hour 6 on:** the pool is owned by then. Prefer-unowned changed the first hours, not the late Prize-o-Matic.
+- **Celebras is still drawable in the first hour.** A seed that draws him first carries him on the bench until Maraudon.
+
 #55 (2026-11-22): the Candle draw is Gizzik's Prize-o-Matic, a crank machine with a capsule show (art by `tools/art/make_prize.py`). Its five new
 sounds have not been heard; see `docs/CLIENT_CHECKS.md`.
 
-Measured on this tree (wave 10, with #95 and #97): `bash scripts/test.sh` passes 994 Lua tests; `node --test tools/emulator/test/` passes 32; `tools/qa/scenarios.mjs` holds 124
+Measured on this tree (wave 11, before #107): `bash scripts/test.sh` passes 1037 Lua tests; `node --test tools/emulator/test/` passes 32; `tools/qa/scenarios.mjs` holds 134
 scenarios (`grep -c "^scenario(" tools/qa/scenarios.mjs`); `tools/qa/shots_all.sh` runs 54 sets (the later waves' sets run alone). Recount these when you change them; do not trust this paragraph.
 The integrated review of the wave is `docs/research/critiques/2026-11-21-pad-parity-integration.md` (its fixes are #52).
 

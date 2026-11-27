@@ -1143,3 +1143,52 @@ and `tools/qa/shots_tournament.mjs`.
 - [ ] A run started before the reset and finished after it: it plays the old week's dungeon to the end and scores for the old
       week (or says the week ended, if the new week was already opened on Home).
 - [ ] If BugSack shows anything from `TournamentNet.lua`, `Tournament.lua` or `Home/Tournament.lua`, send the trace.
+
+## Wave 11 (#99 to #106): the review 2 fixes
+
+Every item below passed in the emulator only. No new WoW API names. Two calls are now used in new places: `GetStringHeight` (the tournament's "Last week" line) and `GetStringWidth` (the Proving Grounds card's "Best grade" line).
+
+The Next line after the chain (#99). Use a save that has cleared Blackrock Depths.
+- [ ] The Next line on Home fits on one line at UI scale 1.0 and 0.64.
+- [ ] Clicking a "new form" goal opens Team on that bench creature.
+- [ ] Clicking a Heroic goal starts that Heroic.
+- [ ] Clicking the tournament goal opens the tournament panel.
+- [ ] On a team below a replay stage, the replay goal reads "about N more wins until ...", and N goes down by about one per win.
+
+Returning players (#100). Use a save from before this build.
+- [ ] On the first login, "While you were away" lists the endgame, the Ranking Tournament and the holidays (the live one by name).
+- [ ] With more than ten lines the rows are shorter. Every two-line row still fits at 0.64, and the endgame, tournament and holiday icons render.
+- [ ] Rested shows 3 of 3.
+- [ ] Home opens on the furthest dungeon you have not cleared.
+- [ ] The Candle tooltip's "latest" line says "just now" for the welcome-back Candles. If it still says days ago, note whether the client had a clock at load.
+
+The tournament (#101).
+- [ ] With a team that breaks the week's rule, the panel shows "Needs: ..." and one button: "Use Team N", "Build a team" or "Change helper". Each button does what it says. The button and the line do not overlap at 0.64.
+- [ ] The "Last week" line under the board shows when there is room and hides when there is not.
+- [ ] From the week of Tue 2026-12-15: a character on this build and one on an older build do not see each other's scores. Two characters on this build do.
+
+Late rewards (#102).
+- [ ] During a holiday, after Gnomeregan, the holiday panel's Lesser and Greater tabs fit, and the stage rows (about 7 px shorter than before) read at 0.64.
+- [ ] A Greater win pays a present of 1,000 gold and no Candles. A holiday recruit won there joins at level 30.
+- [ ] The Quartermaster has no Idol row while every creature's awakenings are open.
+- [ ] The Tomes panel on a capped creature offers "Feed a bench creature", and the label fits.
+
+Polish (#103).
+- [ ] A new save sees no festival banner before Westfall. After Westfall, the narrow banner reads "Pilgrim's Bounty" in full.
+- [ ] "No helper yet" is gone after the first borrow, including after a /reload.
+- [ ] The Proving Grounds card says "Best grade" and fits.
+- [ ] A defeat in Maraudon names the poisoned water and Celebras.
+- [ ] The contract picker's "New only" box sits clear of the title at 0.64. "Same again" on a finished contract sets the same creature.
+
+The Tunnel Breaker (#104).
+- [ ] At level 48 after both limit breaks, the Tunnel Warden's evolve dialog reads "It becomes Tunnel Breaker, and Shore Up becomes Rockfall." and fits.
+- [ ] Display 129961 (the newer kobold model) loads and animates on Team, in the Book and in battle.
+- [ ] Its size against the Warden: it is shown at scale 0.85 and may look small.
+- [ ] Whether the newer model's style sits well beside the classic kobolds.
+- [ ] `/pp check` reports 39 evolution models.
+
+Draws and Celebras (#105, #106).
+- [ ] "Pool and rates" shows 0% for creatures you own while others of that rarity are unowned, and its note fits two lines.
+- [ ] The first few draws on a new save are all new creatures.
+- [ ] The Scepter of Celebras (icon `INV_Staff_13`) arrives with Maraudon's first clear. On a save that cleared Maraudon before this build, it arrives with the next normal Maraudon win.
+- [ ] Celebras evolves at his cap with the Scepter and 4,000 gold.
