@@ -26,7 +26,7 @@ try {
   await h.click(`${TM}.helperHint.dismiss`); await h.adv(100); await h.shot('05-team-assists-hint', 100);
   await h.click(`${TM}.helperHint.dismiss`); await h.adv(100); await h.unhover(); await h.shot('06-team-all-open-no-hint', 100);
   // The assist picker on a team with no outsider: the empty state and the collection bar.
-  await h.click(`${TM}.tactics.sockets[1]`); await h.adv(200); await h.unhover(); await h.shot('07-assist-picker-empty', 100);
+  await h.click(`${TM}.slots[1]`); await h.adv(150); await h.click(`${TM}.tactics.assist`); await h.adv(200); await h.unhover(); await h.shot('07-assist-picker-empty', 100); // #110: one Assists button for the selected slot
   await h.evaluate(`T.clickText('Done')`); await h.adv(100);
   // The latent panel with one token, labels under the icons by kind; then with no token at all.
   await h.click(`${TM}.detail.latent`); await h.adv(200); await h.unhover(); await h.shot('08-latent-panel-labels', 100);
@@ -53,7 +53,7 @@ try {
   await h.click(`${TM}.upgrades`); await h.adv(200); await h.unhover(); await h.shot('13-upgrades-panel', 100);
   await h.hover(`${TM}.upgradePanel.summaryHit`); await h.adv(150); await h.shot('14-upgrades-stats-tooltip', 80, 340); await h.unhover();
   await h.evaluate(`T.clickText('Done')`); await h.adv(100);
-  await h.click(`${TM}.tactics.sockets[1]`); await h.adv(200); await h.unhover(); await h.shot('15-assist-picker-late', 100);
+  await h.click(`${TM}.slots[1]`); await h.adv(150); await h.click(`${TM}.tactics.assist`); await h.adv(200); await h.unhover(); await h.shot('15-assist-picker-late', 100);
   await h.evaluate(`T.clickText('Done')`); await h.adv(100);
   await h.click(`${TM}.tactics.badge`); await h.adv(200); await h.unhover(); await h.shot('16-badge-picker', 100);
   await h.evaluate(`T.clickText('Done')`); await h.adv(100);

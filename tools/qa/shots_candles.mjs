@@ -90,7 +90,8 @@ try {
   for (let i = 0; i < 80 && (await h.lua('return PP_NS.UI.current')) !== 'results'; i++) await h.adv(250);
   h.expect((await h.lua('return PP_NS.UI.current')) === 'results', 'the run was won');
   for (let i = 0; i < 20 && (await toast()) === ''; i++) await h.adv(200);
-  h.expect(/^\+\d+ Candles \/ From \d rewards$/.test(await toast()), `the run's Candles toast shows on the results screen (${await toast()})`);
+  // #111: Results lists the run's Candles, so no toast repeats them.
+  h.expect((await toast()) === '', `no Candle toast on the results screen (${await toast()})`);
   await h.adv(3000);
   await h.shot('10-results-header-toast', 200, 260);
   await drain();
