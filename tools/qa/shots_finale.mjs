@@ -138,6 +138,15 @@ function checks() {
       qa.hoverSweep();
       qa.unhover();
       qa.checkIdle('the finale open');
+      // The window closed with the finale up (Esc, combat) and opened again: the finale keeps its place and the pages
+      // behind it keep waiting (the away page is not marked seen under it, the Ledger does not stamp under it).
+      qa.esc();
+      qa.check(qa.shown() === false, 'Esc closes the window');
+      qa.open();
+      qa.advance(400);
+      qa.check(finaleShown(qa) && !awayShown(qa) && !ledgerShown(qa), 'reopened, the finale is still up and the pages still wait');
+      qa.check(qa.lua1('local t = PuzzlesPeonsDB.profile.tutorial; for k, v in pairs(t) do if k:find("^away_") and v then return true end end return false') === false,
+        'the away page is not marked seen under it');
       qa.mustClickText('Keep playing');
       qa.advance(400);
       qa.check(!finaleShown(qa) && qa.screen() === 'home', 'Keep playing closes it on Home');
@@ -164,6 +173,30 @@ function checks() {
       qa.check(!finaleShown(qa), 'after a /reload it does not show again');
     });
   }
+
+  scenario('lines', 'every "Still out there" line at once fits its row (a Heroic left, no Proving Grounds grade yet)', (make) => {
+    const s = save('kobold_s1_end');
+    const qa = make({ savedVariables: s.sv, serverTime: s.time, uiScale: 0.64, finale: true, anim: 'minimal' });
+    qa.lua1(`local p = PuzzlesPeonsDB.profile; p.tutorial.finale = true
+      p.medals.blackrock_depths.heroic = nil; p.medals.gnomeregan.heroic = nil
+      if type(p.ranked) == "table" then p.ranked.proving_grounds = nil end
+      return 1`);
+    qa.open();
+    qa.advance(300);
+    qa.check(!finaleShown(qa), 'seen already: no finale on open');
+    qa.lua1('PP_NS.FinaleUI.Show() return 1');
+    qa.advance(1500);
+    const t = texts(qa);
+    qa.note(t.join(' / '));
+    qa.check(t.includes('2 Heroic dungeons still to win.'), 'the Heroic line counts what is left');
+    qa.check(t.includes('The Proving Grounds: win it for a grade.'), 'the Proving Grounds line before a grade');
+    const goals = qa.lua1(`local n = 0 for _, r in ipairs(${F}.goals) do if r:IsShown() then n = n + 1 end end return n`);
+    qa.check(goals === 4, `four lines (${goals})`);
+    const fits = finaleFits(qa);
+    qa.check(fits === 'ok', `the page fits (${fits})`);
+    const cut = finaleCut(qa);
+    qa.check(cut.length === 0, `nothing cut off (${cut.join(' | ')})`);
+  });
 
   scenario('continue', 'the win that clears the chain: Continue opens the finale', (make) => {
     const s = save('kobold_s1_end');

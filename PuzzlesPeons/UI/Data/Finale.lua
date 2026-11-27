@@ -167,8 +167,8 @@ local function formsLine(db)
     end
   end
   if n == 0 then return nil end
-  local text = n == 1 and ("A new form you can evolve now: " .. ns.Creatures[first].name .. ".")
-    or (fmtInt(n) .. " new forms you can evolve now.")
+  -- A count, never a name: the longest creature name would not fit the line.
+  local text = n == 1 and "1 new form you can evolve now." or (fmtInt(n) .. " new forms you can evolve now.")
   return { icon = D.icon(first), text = text }
 end
 

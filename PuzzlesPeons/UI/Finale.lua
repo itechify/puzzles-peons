@@ -25,6 +25,7 @@ local PORTRAIT_GAP = 8
 local TEXT_W = 336
 local STAT_ROW_H = 22
 local GOAL_ROW_H = 22
+local CREDITS_DROP = 110 -- the credits page's title, this far under the backdrop
 local LEVEL = 40         -- above the away page (31) and the nav strip (20)
 local BG = { 0.045, 0.035, 0.03, 1 }
 
@@ -50,26 +51,30 @@ local function create()
   f.bg = f:CreateTexture(nil, "BACKGROUND")
   f.bg:SetAllPoints()
   setColor(f.bg, BG)
+  -- Everything else sits on the body, which fades up over the opaque background (Home never shows through).
+  local b = CreateFrame("Frame", nil, f)
+  b:SetAllPoints()
+  f.body = b
 
   -- The backdrop: Blackrock Depths' painted far layer and its braziers (the middle layer), cropped to the window and
   -- scaled to ART_H.
-  f.art = f:CreateTexture(nil, "BORDER")
+  f.art = b:CreateTexture(nil, "BORDER")
   f.art:SetPoint("TOPLEFT", 0, 0)
   f.art:SetPoint("TOPRIGHT", 0, 0)
   f.art:SetHeight(ART_H)
-  f.artMid = f:CreateTexture(nil, "BORDER", nil, 1)
+  f.artMid = b:CreateTexture(nil, "BORDER", nil, 1)
   f.artMid:SetAllPoints(f.art)
   f.fade = {}
   local bandH = math.floor(ART_H * 0.45 / FADE_BANDS)
   for i = 1, FADE_BANDS do
-    local band = f:CreateTexture(nil, "ARTWORK")
+    local band = b:CreateTexture(nil, "ARTWORK")
     band:SetPoint("TOPLEFT", 0, -(ART_H - (FADE_BANDS - i + 1) * bandH))
     band:SetPoint("TOPRIGHT", 0, -(ART_H - (FADE_BANDS - i + 1) * bandH))
     band:SetHeight(bandH)
     setColor(band, BG, (i / FADE_BANDS) * 0.92)
     f.fade[i] = band
   end
-  local under = f:CreateTexture(nil, "ARTWORK")
+  local under = b:CreateTexture(nil, "ARTWORK")
   under:SetPoint("TOPLEFT", 0, -ART_H)
   under:SetPoint("TOPRIGHT", 0, -ART_H)
   under:SetHeight(2)
@@ -78,19 +83,19 @@ local function create()
   -- The team, in a row over the foot of the backdrop.
   f.portraits = {}
   for i = 1, ns.UI.Data.teamSize() do
-    local p = W.Portrait(f, PORTRAIT, PORTRAIT)
-    p:SetFrameLevel(f:GetFrameLevel() + 2)
+    local p = W.Portrait(b, PORTRAIT, PORTRAIT)
+    p:SetFrameLevel(b:GetFrameLevel() + 2)
     f.portraits[i] = p
   end
 
-  f.title = W.Text(f, "title", TITLE_EARNED, "goldBright")
+  f.title = W.Text(b, "title", TITLE_EARNED, "goldBright")
   f.title:SetPoint("TOP", 0, -(ART_H + 20))
-  f.story = W.TextBlock(f, "highlight", TEXT_W, nil, "text")
+  f.story = W.TextBlock(b, "highlight", TEXT_W, nil, "text")
   f.story:SetJustifyH("CENTER")
   f.story:SetPoint("TOP", f.title, "BOTTOM", 0, -8)
 
   -- The stats block: a ledger of two columns in a recessed well.
-  f.stats = W.Panel(f, "inset")
+  f.stats = W.Panel(b, "inset")
   f.stats:SetSize(TEXT_W, STAT_ROW_H * 2 + 12)
   f.stats.cells = {}
   local PADX, MID = 12, 24   -- the well's inner margin, and the gap between the columns (a rule runs down its middle)
@@ -111,11 +116,11 @@ local function create()
     f.stats.cells[i] = { label = label, value = value }
   end
 
-  f.outHeader = W.Text(f, "normal", "Still out there:", "gold")
+  f.outHeader = W.Text(b, "normal", "Still out there:", "gold")
   f.outHeader:SetJustifyH("LEFT")
   f.goals = {}
   for i = 1, ns.UI.Data.FINALE_GOALS_MAX do
-    local row = CreateFrame("Frame", nil, f)
+    local row = CreateFrame("Frame", nil, b)
     row:SetSize(TEXT_W, GOAL_ROW_H)
     row.icon = row:CreateTexture(nil, "ARTWORK")
     row.icon:SetSize(18, 18)
@@ -129,11 +134,11 @@ local function create()
     f.goals[i] = row
   end
 
-  f.thanks = W.Text(f, "normal", THANKS, "goldBright")
-  f.credits = W.Text(f, "small", CREDITS, "dim")
+  f.thanks = W.Text(b, "normal", THANKS, "goldBright")
+  f.credits = W.Text(b, "small", CREDITS, "dim")
   f.credits:SetPoint("TOP", f.thanks, "BOTTOM", 0, -4)
 
-  f.keep = W.Button(f, {
+  f.keep = W.Button(b, {
     text = "Keep playing", width = 186, height = 38, style = "primary", font = "header",
     tooltip = "Keep playing", tooltipBody = "Back to the dungeon list.",
     onClick = function() FN.Close() end,
@@ -212,6 +217,9 @@ local function fill(f, earned)
   fillArt(f)
   fillTeam(f)
   f.title:SetText(earned and TITLE_EARNED or TITLE_CREDITS)
+  -- The credits page has no story or list: its title and stats sit lower, in the middle of the space under the team.
+  f.title:ClearAllPoints()
+  f.title:SetPoint("TOP", 0, -(ART_H + (earned and 20 or CREDITS_DROP)))
   f.story:SetText(earned and STORY or "")
   f.story:SetHeight(math.max(1, W.TextHeight(f.story, 3)))
   f.story:SetShown(earned)
@@ -242,13 +250,14 @@ local function fill(f, earned)
   end
 end
 
--- The one authored moment: the page fades up from black, then the title settles into place.
+-- The one authored moment: the page comes up out of the dark, then the title settles into place.
 local function reveal(f)
-  W.StopAnimations(f)
-  f:SetAlpha(0)
+  local b = f.body
+  W.StopAnimations(b)
+  b:SetAlpha(0)
   f.title:SetAlpha(0)
-  W.Animate(f, 0.6, function(p) f:SetAlpha(W.EaseOut(p)) end)
-  W.Animate(f, 0.7, function(p) f.title:SetAlpha(W.EaseOut(p)) end, nil, 0.35)
+  W.Animate(b, 0.6, function(p) b:SetAlpha(W.EaseOut(p)) end)
+  W.Animate(b, 0.7, function(p) f.title:SetAlpha(W.EaseOut(p)) end, nil, 0.35)
 end
 
 -- Opens the page. Public: Help's Credits topic calls it. Marks the finale as seen when the save has earned it.
@@ -265,10 +274,10 @@ function FN.Show()
   W.Tooltip.Hide()
   if ns.AwayUI and ns.AwayUI.IsShown() then ns.AwayUI.frame:Hide() end
   if ns.LedgerUI and ns.LedgerUI.IsShown and ns.LedgerUI.IsShown() then ns.LedgerUI.Close() end
+  if not f:IsShown() and UI.PushOverlay then UI.PushOverlay(FN.Close) end
   f:Show()
   reveal(f)
   if earned then W.Sound("victory") end
-  if UI.PushOverlay then UI.PushOverlay(FN.Close) end
   return true
 end
 
@@ -276,8 +285,9 @@ end
 function FN.Close()
   local f = FN.frame
   if not (f and f:IsShown()) then return end
-  W.StopAnimations(f)
-  f:SetAlpha(1)
+  W.StopAnimations(f.body)
+  f.body:SetAlpha(1)
+  f.title:SetAlpha(1)
   W.Tooltip.Hide()
   f:Hide()
   if UI.PopOverlay then UI.PopOverlay(FN.Close) end
@@ -299,8 +309,9 @@ end
 -- Opens the finale once, when it is due. Returns true when it opened. Home's first show calls it through the away page's
 -- check (UI/Away.lua), and the Results screen's Continue after the win that cleared the chain.
 function FN.Check()
-  if not FN.Due() then return false end
+  -- Still up from before the window closed (Esc, combat): it keeps its place, and the pages behind it keep waiting.
   if FN.IsShown() then return true end
+  if not FN.Due() then return false end
   if W.ConfirmShown and W.ConfirmShown() then return false end
   return FN.Show()
 end

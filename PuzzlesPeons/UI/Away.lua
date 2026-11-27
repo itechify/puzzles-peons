@@ -230,6 +230,8 @@ function AW.Show()
     prof.tutorial["away_" .. ns.Onboarding.CAPS_AWAY] = true
   end
   W.Tooltip.Hide()
+  -- 1.0 (T1): Esc closes the top panel first. The stack's functions are no-ops until the Esc ticket fills them in.
+  if not f:IsShown() and UI.PushOverlay then UI.PushOverlay(AW.Close) end
   f:Show()
   return true
 end
@@ -239,6 +241,7 @@ function AW.Close()
   if not (f and f:IsShown()) then return end
   W.Tooltip.Hide()
   f:Hide()
+  if UI.PopOverlay then UI.PopOverlay(AW.Close) end
   -- The Ledger waited for this page.
   if UI.current == "home" and ns.LedgerUI then
     W.Safe(function()
@@ -251,7 +254,10 @@ end
 function AW.Follow(line)
   if not line then return end
   local f = AW.frame
-  if f then f:Hide() end
+  if f and f:IsShown() then
+    f:Hide()
+    if UI.PopOverlay then UI.PopOverlay(AW.Close) end
+  end
   W.Tooltip.Hide()
   local a = line.action
   if a == "bounties" or a == "feats" then
