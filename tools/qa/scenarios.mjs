@@ -11175,7 +11175,7 @@ const wave8Scenario = (ctx, scale) => {
   const first = plain(qa.lua1(`return ${A}.rows[1].text:GetText()`));
   qa.check(first === 'Level caps rose: 2-star to 30, 3-star to 40, and a new 4-star tier reaches 50.', `its first line is the caps (${first})`);
   qa.check(qa.lua1(`local r = ${A}.rows[1]; return r.text:GetStringHeight() <= 2 * PP_NS.Theme.LINE + 2`) === true, 'in two lines');
-  qa.check(qa.lua1('return PP_NS.Rank.summary(PuzzlesPeonsDB.profile).restedRuns') === 1, 'and one Rested run is waiting');
+  qa.check(qa.lua1('return PP_NS.Rank.summary(PuzzlesPeonsDB.profile).restedRuns') === 3, 'and all three Rested runs are waiting (#100)');
   qa.clickRegion(`${A}.rows[1].go`, 'Open (caps)');
   qa.check(qa.screen() === 'team', 'Open goes to Team');
   qa.esc();
@@ -11184,7 +11184,7 @@ const wave8Scenario = (ctx, scale) => {
   qa.mustClickText('Dungeons');
   qa.advance(400);
   qa.check(qa.lua1('return PP_NS.AwayUI.IsShown()') === false, 'once only');
-  qa.check(qa.lua1('return PP_NS.Rank.summary(PuzzlesPeonsDB.profile).restedRuns') === 1, 'and the Rested welcome is not paid twice');
+  qa.check(qa.lua1('return PP_NS.Rank.summary(PuzzlesPeonsDB.profile).restedRuns') === 3, 'and the Rested welcome is not paid twice');
 };
 scenario('wave8', "WAVE 8 (#81 with #83): bulk Train on Team through its buttons, the Next line's limit break at the cap, and a migrated save's caps line and Rested welcome", (ctx) => wave8Scenario(ctx, 1));
 scenario('wave8Small', 'the same at UI scale 0.64', (ctx) => wave8Scenario(ctx, 0.64));
