@@ -427,7 +427,7 @@ function R.Show()
   panel:Raise()
   if not panel.pushed then
     panel.pushed = true
-    UI.PushOverlay(R.Hide)
+    UI.PushOverlay(R.Hide, panel) -- #123: the entry follows the panel's visibility
   end
   hideNotice()
   return true

@@ -274,7 +274,7 @@ function FN.Show()
   W.Tooltip.Hide()
   if ns.AwayUI and ns.AwayUI.IsShown() then ns.AwayUI.frame:Hide() end
   if ns.LedgerUI and ns.LedgerUI.IsShown and ns.LedgerUI.IsShown() then ns.LedgerUI.Close() end
-  if not f:IsShown() and UI.PushOverlay then UI.PushOverlay(FN.Close) end
+  if UI.PushOverlay then UI.PushOverlay(FN.Close, f) end -- #123: the entry follows the page's visibility
   f:Show()
   reveal(f)
   if earned then W.Sound("victory") end

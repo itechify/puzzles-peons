@@ -167,6 +167,8 @@ function steps.api(done)
   if type(UISpecialFrames) == "table" then
     for _, n in ipairs(UISpecialFrames) do if n == "PuzzlesPeonsFrame" then listed = true end end
   end
+  -- #123: while a panel is up the window's slot holds the Esc catcher, which counts as listed.
+  if ns.UI and ns.UI.EscListed then listed = ns.UI.EscListed() end
   record("api", listed, { what = "PuzzlesPeonsFrame in UISpecialFrames (Esc closes it)" })
   if C_EventUtils and C_EventUtils.IsEventValid then
     for _, ev in ipairs({ "ADDON_LOADED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_LOGIN", "CHAT_MSG_ADDON" }) do

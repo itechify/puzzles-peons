@@ -13157,7 +13157,7 @@ scenario('helpButtons', 'HELP AND REPORT BUTTONS (#123): hidden or greyed while 
   qa.check(qa.lua1('return PuzzlesPeonsFrame.helpButton:IsShown()') === true, 'the "?" shows once How to play exists');
   qa.clickRegion(`${S}.report`, 'Report a problem');
   qa.check(qa.lua1('return rawget(_G, "PP_REPORTED")') === 1, 'Report a problem calls ns.ReportUI.Show()');
-  qa.lua1('if PP_NS.ReportUI.Close then PP_NS.ReportUI.Close() end PP_NS.UI.Show("settings"); return 1');
+  qa.lua1('local R = PP_NS.ReportUI; if R.Hide then R.Hide() elseif R.Close then R.Close() end PP_NS.UI.Show("settings"); return 1');
   qa.advance(200);
   qa.clickRegion(`${S}.howTo`, 'How to play');
   qa.check(qa.screen() === 'help', `How to play opens the Help screen (${qa.screen()})`);

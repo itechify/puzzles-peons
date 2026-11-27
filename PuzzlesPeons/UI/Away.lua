@@ -231,7 +231,8 @@ function AW.Show()
   end
   W.Tooltip.Hide()
   -- 1.0 (T1): Esc closes the top panel first. The stack's functions are no-ops until the Esc ticket fills them in.
-  if not f:IsShown() and UI.PushOverlay then UI.PushOverlay(AW.Close) end
+  -- #123: registered with its frame, so the entry follows the page's visibility (Home's hide closes it without a pop).
+  if UI.PushOverlay then UI.PushOverlay(AW.Close, f) end
   f:Show()
   return true
 end
