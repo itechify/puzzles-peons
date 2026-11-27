@@ -1,0 +1,3 @@
+local ADDON, ns = ...
+-- 1.0 (T4): the problem report panel and the error log (ns.ErrorLog, called by Widgets.Safe when set).
+ns.ReportUI = ns.ReportUI or {}

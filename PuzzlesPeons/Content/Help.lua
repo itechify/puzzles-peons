@@ -1,0 +1,3 @@
+local ADDON, ns = ...
+-- 1.0 (T2): the How to play topics as data. Filled by the How to play ticket.
+ns.HelpTopics = ns.HelpTopics or {}

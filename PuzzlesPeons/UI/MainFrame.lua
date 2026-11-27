@@ -46,7 +46,8 @@ UI.NAV_H = 40
 UI.MIN_SCALE, UI.MAX_SCALE = SCALE_FLOOR, MAX_SCALE
 
 -- Screens that show the nav strip, and are remembered as "where the player was".
-local NAV_SCREENS = { home = true, dungeons = true, team = true, recruit = true, book = true, settings = true, bounties = true }
+local NAV_SCREENS = { home = true, dungeons = true, team = true, recruit = true, book = true, settings = true, bounties = true,
+  help = true } -- 1.0 (T2): How to play keeps the nav strip
 
 local function clamp(x, lo, hi)
   if x < lo then return lo end
@@ -730,6 +731,11 @@ function UI.Open(quiet)
   frame:Show()
   UI.quietShow = nil
 end
+
+-- 1.0 (T1): panels register their close function while shown, so Esc can close the top panel before the window.
+-- No-ops until the Esc ticket fills them in.
+function UI.PushOverlay(close) local _ = close end
+function UI.PopOverlay(close) local _ = close end
 
 function UI.Close()
   if frame:IsShown() then frame:Hide() end

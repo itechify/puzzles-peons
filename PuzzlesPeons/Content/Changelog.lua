@@ -1,0 +1,3 @@
+local ADDON, ns = ...
+-- 1.0 (T3): the player-facing release notes the What's new page shows. Filled by the finale and release notes ticket.
+ns.Changelog = ns.Changelog or {}

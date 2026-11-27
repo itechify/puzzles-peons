@@ -45,6 +45,7 @@ function W.Safe(fn, ...)
   if not fn then return false end
   local ok, a, b, c = pcall(fn, ...)
   if not ok then
+    if ns.ErrorLog then pcall(ns.ErrorLog, a) end   -- 1.0 (T4): the problem report keeps the last few errors
     local handler = geterrorhandler and geterrorhandler()
     if handler then pcall(handler, a) elseif print then print("|cffff5555Puzzles & Peons:|r " .. tostring(a)) end
     return false

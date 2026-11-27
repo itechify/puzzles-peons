@@ -1,0 +1,3 @@
+local ADDON, ns = ...
+-- 1.0 (T3): the finale panel after the last chain clear.
+ns.FinaleUI = ns.FinaleUI or {}

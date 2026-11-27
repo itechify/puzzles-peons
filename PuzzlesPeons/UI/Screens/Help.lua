@@ -1,0 +1,3 @@
+local ADDON, ns = ...
+-- 1.0 (T2): the How to play screen. Until it defines `create`, MainFrame treats the screen as unavailable.
+ns.Screens = ns.Screens or {}
