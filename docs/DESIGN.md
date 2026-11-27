@@ -3553,7 +3553,7 @@ Gizlock with Rotgrip, and Princess Theradras.
 | Sandfury Witch Doctor (2 stars, Nature/Shadow; *Healing Ward*: heal 20% and 3 Heal orbs; *Voodoo Rites*: Nature HP x1.2, RCV x1.25, ATK x1.35) | 15%, on the stairs and in The Sacred Pool | |
 | Gahz'rilla (3 stars, Frost/Nature, Beast; *Freeze Solid*: delay 1 and 4 Frost orbs; *Pool Terror*: Beast HP x1.25, ATK x1.6) | the Mallet's floor (The Sacred Pool, the main stage) | the Mallet of Zul'Farrak, level 42, 3,400 gold: **Gahz'rilla, Sacred Hydra** (4 stars; *Hydra Storm*; *Sacred Hydra*: Beast HP x1.3, ATK x2, x2.6 at 5+ combos) |
 | Celebrian Dryad (2 stars, Holy/Nature, Beast; *Moonfire*: a x3 Holy strike and 3 Holy orbs; *Grove Ward*: Holy HP x1.2, ATK x1.5) | 15%, The Wicked Grotto, Earth Song Falls and Razorlash's floor | |
-| Celebras the Redeemed (3 stars, Nature/Holy, Elemental; *Cleansing Waters*: cleanse and heal 25%; *Redeemed Grove*: Nature HP x1.35, RCV x1.4) | Celebras the Cursed (The Wicked Grotto, the main stage) | |
+| Celebras the Redeemed (3 stars, Nature/Holy, Elemental; *Cleansing Waters*: cleanse and heal 25%; *Redeemed Grove*: Nature HP x1.35, RCV x1.4) | Celebras the Cursed (The Wicked Grotto, the main stage) | review 2: a Nature essence, level 12, 1,000 gold (the generated boss forms' rule): **Celebras, Keeper of the Grove** (4 stars, his base's stats x1.6, Enhanced Nature Orbs added; *Clear Waters*: cleanse and heal 30%, cooldown 5; *Grove Reborn*: Elemental HP x1.1, Nature HP x1.35, RCV x1.4). See "Review 2: Celebras's form" |
 | Princess Theradras (3 stars, Nature/Holy, Elemental; *Boulder*: a x5 Nature strike and 4 Nature orbs; *Earthen Kin*: Elemental HP x1.25, ATK x1.6) | Maraudon's last floor | the Gemshard Heart, level 45, 4,000 gold: **Theradras, Stone Queen** (4 stars; *Earthen Wrath*; *Stone Queen*: Elemental HP x1.35, ATK x2, x2.6 at 5+ combos) |
 
 Every leader is family- or colour-scoped, so each lead and helper pair stays under the x8 cap's check (`tests/balance_test.lua`).
@@ -4352,3 +4352,134 @@ x1.11) brought the late seeds 0.6 to 2.7 hours earlier (Murloc 3 43.26 to 40.78,
 and the early ones with them (Kobold 4 33.83 to 30.85, out of the band; Murloc 1, 2 and 4 to 29.7 to 30.2; Peon 4 to
 28.65). The Depths runs in band stay at three of twelve, so the tune would only spread the squads further from the band's
 early side. Nothing through Uldaman moved in the trial.
+
+### Review 2: Celebras's form
+
+**Why seed 3 is late in every squad.** The economy model's draws use the seed alone (`SEED * 31 + 7`), so seed 3 of every
+squad draws the same creatures, and its first draw is Celebras the Redeemed. As the first 3-star he takes slot 5 and keeps
+it all game (the model only swaps slot 5 for a higher rarity, and nothing better comes). He was the one 3-star in the draw
+pool with no 4-star form (the other 14 all evolve), one of its weakest attackers (ATK 70 to 210, tied with Rhahk'Zor; only
+Ghamoo-ra is lower) and the only one with no awakening for an attack colour (his orb awakening is Enhanced Heal), so he stays a 3-star capped at 40, then 45 after a 25,200-gold limit break, and never gets the second
+(50,400 gold and 10 Nature essences): the Murloc trace holds him at 45/45 from hour 33 to the end. Seeds 1, 2 and 4 draw
+Wolf Master Nandos, Archaedas and Edwin VanCleef, who evolve to 4-stars (cap 50). Swapping the draw streams (the model's
+`DRAW_SEED`) moves the whole gap with the draws: seed 1's boards with seed 3's draws reach the Depths at 37.19 (Murloc,
+30.82 before) and 39.74 (Peon, 34.09); seed 3's boards with seed 1's draws at 35.57 (Murloc, 43.26) and 31.29 (Peon, 37.17).
+Murloc 3 loses 89 runs against 11 to 36 for the other Murloc seeds, 75 of them farm runs (37 at the Scarlet Cathedral, 27 in
+Zul'Farrak), and its farm runs take more turns from the first hour (10.1 a run at the Deadmines against 8.2 to 8.6).
+
+**A model artifact on top.** The model (and the balance sim, `tools/sim/sim.lua`, which has the same rule) presses a skill
+only when every effect's own condition holds, and Cleansing Waters (cleanse, then heal 25%) needs the team below 55% *and*
+poisoned or with 3 Blight orbs. That is rare outside Maraudon, so the model almost never uses Celebras's skill. A player heals
+when the team is low. `SKILL_GATE=any` in the economy model lets either condition press it; it changes only skills that both
+cleanse and heal (Cleansing Waters and the Scarlet Adept's Flash Heal). The sim still reads the old rule.
+
+**The fix: a 4-star form.** Celebras evolves the way the generated boss forms do (Edwin VanCleef's, Hogger's): a Nature
+essence at level 12 and 1,000 gold, into Celebras, Keeper of the Grove (4 stars, cap 50, his stats x1.6, Enhanced Nature
+Orbs added; Clear Waters: cleanse and heal 30%, cooldown 5; Grove Reborn: his leader skill with the forms' Elemental HP
+x1.1). He keeps his model; the icon is Spell_Nature_Tranquility. The model evolves him at hour 0.4 (Peon) to 1.0 in seed 3.
+No sim row has Celebras, and the default sim table (`PAR=6 bash tools/sim/par.sh 30 160`) is byte-identical to 97f421e's (659
+lines).
+
+**Hours** (the economy model, `45x1`, ordinary speed). Seeds 1, 2 and 4 of all three squads are byte-identical to 97f421e with
+the form (the whole report, not only the hour table), so only seed 3 moves. The model's `SKILL_GATE=any` leaves 8 of those 9
+runs byte-identical and Murloc 2's hour table identical (it differs from hour 44.04, in a Heroic after the chain). Seed 3, each
+main stage's first clear in play hours: before / with the form / `SKILL_GATE=any` without the form / both:
+
+| Run | Shadowfang (3 to 4) | Cathedral (12 to 16) | Downs (16 to 19) | Uldaman (17 to 20) | Zul'Farrak (20 to 24) | Maraudon (24 to 28) | Temple (28 to 32) | Depths (32 to 36) | Losses |
+|---|---|---|---|---|---|---|---|---|---|
+| Murloc 3 | 3.29 / 3.25 / 3.09 / 3.12 | 17.88 / 15.82 / 16.74 / 15.51 | 19.40 / 17.03 / 17.32 / 16.96 | 19.60 / 18.21 / 18.52 / 18.29 | 24.35 / 22.86 / 23.07 / 22.55 | 29.63 / 27.48 / 27.58 / 25.28 | 36.06 / 32.40 / 33.58 / 31.37 | 43.26 / 37.42 / 38.04 / 37.55 | 89 / 45 / 36 / 22 |
+| Kobold 3 | 3.22 / 3.21 / 3.32 / 3.22 | 16.27 / 15.43 / 15.63 / 15.39 | 17.49 / 17.62 / 17.71 / 17.70 | 18.77 / 19.94 / 19.30 / 19.03 | 22.93 / 23.41 / 23.84 / 22.75 | 28.81 / 28.13 / 28.66 / 27.52 | 34.36 / 32.99 / 35.03 / 31.44 | 38.38 / 38.53 / 40.68 / 34.58 | 44 / 20 / 19 / 7 |
+| Peon 3 | 3.81 / 3.17 / 3.04 / 3.05 | 16.27 / 15.22 / 16.17 / 15.07 | 16.80 / 16.66 / 16.97 / 16.61 | 18.91 / 18.25 / 17.69 / 17.43 | 25.85 / 24.33 / 21.99 / 21.41 | 28.95 / 27.14 / 26.02 / 25.41 | 34.36 / 31.28 / 31.05 / 29.42 | 37.17 / 35.48 / 34.69 / 31.79 | 72 / 45 / 32 / 8 |
+
+Seed 3 moves from Celebras's evolution on (hour 0.4 to 1.0; with the skill rule alone, from his first heal), and every
+row before the Scarlet wings stays in its band (Shadowfang 3.04 to 3.32; Westfall, Ragefire and the Deadmines within 0.02).
+The form alone brings all three Cathedrals into band (15.22 to 15.82), Murloc 3's Downs, Uldaman, Zul'Farrak and Maraudon
+(its Temple, 32.40, misses by 0.4), and Peon 3's Maraudon, Temple and Depths (its Zul'Farrak, 24.33, misses by 0.3). With the model's skill rule as well, Murloc 3 is in band everywhere but the Depths, Peon 3's Depths comes in
+early (31.79), and Kobold 3 lands its Depths (34.58), which is the Kobold endgame's own review, not tuned here.
+
+**What is left: Murloc 3's Depths (37.42).** The Temple to the Depths takes Murloc 3 about 5 to 6 hours against 2.8 to 4.1
+for the other Murloc seeds. Its 3-star Murlocs reach 45/45 and wait there for a second limit break (50,400 gold
+each), while the 4-stars level past 50 (the Depths' arrival line with the form: 4*L52, 3*L50, 3*L45, 3*L45, 4*L51),
+so the team average the chain waits on (`Goals.farBehind`) climbs on two members. Limit-break gold holds it there: with
+every limit break at half price (`PROG="LIMIT_GOLD=0.25"`, on this tree) Murloc 3 takes 1.4 hours from the Temple (31.32) to
+the Depths (32.68, in band; it arrives with 4*L50, 3*L49, 3*L48, 3*L47, 4*L49), but Murloc 1 moves too, from Maraudon on (its
+Depths 30.82 to 29.81, further early), the same spread the endgame XP trial ("#95 pacing") gave. A catch-up aimed at the
+members furthest under the team (a limit break or bonus XP below the team's average) was not run. Limit breaks in the Next line's order (lowest member first, the
+model's `LB_ORDER=lowest`) change nothing: the report is byte-identical, because the cheaper 4-star breaks are the only ones
+affordable when they happen. Nothing here touches it.
+
+**Kobold 1's Uldaman (21.69).** Not Celebras (seed 1 draws Nandos). Its Candle Guard (a 2-star form, cap 30) sits at its 35
+cap from hour 16.5 to 19.5 waiting for its second limit break (31,000 gold) and trails the team by two to three levels from
+then on (L37 at Uldaman against 39 and 40). The team arrives at L37.8, loses at 20.17, and the model then waits half a level
+before trying again, 1.5 hours at level 38. `RETRY_RUNS=3` (try again after three other runs) clears it at 20.60, still
+late. It would also move most other runs: by the baselines' counts of farm runs after a loss, 9 of the 12 wait longer than
+three runs somewhere (inferred, not run). It stays a model knob.
+
+The model's new knobs (`TRACE`, `DRAW_SEED`, `SKILL_GATE`, `LB_ORDER`, `RETRY_RUNS`, and the sim's `CREATURE`, `ACTIVE_FX`
+with `AWAKEN` and `FORM` for content trials) change nothing unless set. Trials that did not make the tree, Murloc 3's Depths:
+Celebras's ATK x1.11 and Enhanced Nature Orbs (38.79), and the form at 45 with a Maraudon item, with the skill rule (37.07,
+identical to the rule alone through Maraudon).
+
+## Review 2: the Tunnel Breaker
+
+The Kobold squad won the endgame too often: at 300 runs (`DIAG=1 PAR=6 bash tools/sim/par.sh 300 160 "<rows>"`, the
+`kobold*e+helper` rows, no "heroic" in the filter) Zul'Farrak's main stage 89 (Heroic 68), the Sunken Temple 100 (92) and
+Blackrock Depths 96 (66), against 60 to 80 (Heroics 50 to 70, the Depths' 40 to 60). The rule for a fix: every Murloc and
+Peon row of `par.sh 30 160` and every Kobold row through Uldaman stays byte-identical, and so does every hour through Uldaman.
+
+**What carries the squad.** Screens with the sim's knobs at 100 runs, about 5 points of noise (Zul'Farrak / Heroic, the Temple / Heroic, the Depths /
+Heroic, Maraudon L45 / Heroic where run):
+
+| Kobold trial | Zul'Farrak | Temple | Depths | Maraudon |
+|---|---|---|---|---|
+| This tree (300 runs) | 89 / 68 | 100 / 92 | 96 / 66 | |
+| Shore Up's shield at 0 | 74 / 56 | 98 / 79 | 83 / 46 | 56 / 41 |
+| Big Haul without its Heal orbs | 78 / 61 | 97 / 72 | 81 / 45 | 45 / 31 |
+| Both | 66 / 39 | 85 / 55 | 68 / 35 | |
+| Big Haul with Fire orbs for Heal orbs | 90 / 79 | 92 / 76 | 96 / 51 | 64 / 53 |
+| Shore Up replaced by a 4x Frost strike and 3 Fire orbs | 72 / 50 | 88 / 80 | 77 / 43 | 68 / 45 |
+
+The shield and the Heal orbs carry Zul'Farrak and the Depths. The Temple is high for every squad (Murloc 80, Peon 84) and
+reads 85 for Kobold even without both, so no Kobold change brings its main stage to 80.
+
+**Enemy answers fail the rule.** An attack flag that goes through the team's damage shield (`pierce`, on an action or a
+whole enemy) and a Temple rule that lets no skill make Heal orbs moved the Kobold rows (pierce on Zum'rah's and Ukorz's
+floors: Zul'Farrak 75 / 54; on every Depths enemy: 82 / 42; on every Temple enemy but Hakkar, with the Heal rule: 79 to 82 /
+44 to 49), but the Murloc and Peon rows moved too (`par.sh 30 160`: Murloc's Zul'Farrak L43 83 to 77, Peon's Heroic 60 to
+53, and their Temple and Depths rows). Their sixth slot, the borrowed adventurer, brings shields of its own. These screens
+ran before the balance bot learned to hold a shield-only skill against a piercing hit, so they are rough. Pierce only on
+the bosses' own big hits (Ukorz's Cleave, Ironfoe, Lava Burst and the others) did little (84 / 67, 97 / 88, 94 / 63): the
+squad dies to attrition, not to one hit.
+
+**The late line.** Any Kobold step at or under 46 reaches Maraudon, whose rows are in band (74 / 55): both answers above
+take its Heroic to 31 to 45. At 300 runs the strike skill at 42 would bring Zul'Farrak in (L42 89 to 71, L43 92 to 74,
+Heroic 68 to 51) but take Maraudon's L44 to L46 from 69 to 72 down to 60 to 62 and its Heroic from 57 to 43. The Captain's step adds little either way (wave 10). So the step waits for 48, past Maraudon
+and the Temple's lead-ups: after both limit breaks the Tunnel Warden steps to the **Tunnel Breaker** (4 stars, a Rime
+Pearl and 2,000 gold; `evolveAtCap = 8`). Its skill, Cave-In, is a 4x Frost strike and 3 Fire orbs at Shore Up's cooldown,
+with no shield. Its range is the Warden's x1.06: just above it at 48 (1,510 HP and 354 ATK against 1,484 and 348) and 4%
+above at 50. It has no verified model yet (`tools/extract/build_evolution_art.py` reads the client's files): it uses the
+Warden's, with its own portrait (INV_Hammer_19).
+
+Win % at 300 runs, before / after (the knob trial of the same skill read 93 / 79 and 84 / 48):
+
+| Kobold row (target) | Before | After |
+|---|---|---|
+| Zul'Farrak L42 (60 to 80) / Heroic L43 (50 to 70) | 89 / 68 | 89 / 68 (no step at 42) |
+| The Sunken Temple L48 (60 to 80) / Heroic L49 (50 to 70) | 100 / 92 | 92 / 80 |
+| Blackrock Depths L50 (60 to 80) / Heroic L50 (40 to 60) | 96 / 66 | 85 / 49 |
+| The Depths' lead-ups L48 and L49, the Dreaming Vault L47 (85 to 100) | 100 | 100 |
+
+At 30 runs the Depths' Heroic reads 30 (49 at 300). Changed `par.sh 30 160` rows (659 lines against 945a7d9, 8 changed), all Kobold: the Temple and its Heroic,
+`detention_block`, `ring_of_law`, `grim_guzzler`, `the_lyceum`, the Depths and its Heroic. Every Murloc and Peon row and
+every other Kobold row is byte-identical.
+
+Still out: Kobold's Zul'Farrak (89, no step can reach it without Maraudon), the Temple (92 and 80: the closest any
+Kobold-only change gets) and the Depths' main stage (85). The step is a player's choice; a player who keeps the Warden
+keeps the old numbers.
+
+**Hours.** Kobold seeds 1 to 4 (`bash scripts/lua.sh tools/qa/review78_economy.lua kobold 45x1 <seed>`): every first clear
+through the Temple is the same to the hundredth; the Warden steps at 32.4 to 35.0 hours, after the Temple. The Depths:
+36.97 / 37.19, 34.97 / 35.05, 38.38 / 38.80 and 33.83 / 33.79. Murloc and Peon do not have the step (Murloc 1 and Peon 1
+match to the hundredth over 45 hours). In every run one early line's `ess` column and the "draw" and "run" rows of the
+essence flows differ by 3 essences, from setting the Warden's `evolveItem`; the essences held, every other line and every
+hour are the same.

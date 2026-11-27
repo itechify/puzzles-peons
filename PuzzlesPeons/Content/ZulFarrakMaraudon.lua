@@ -61,6 +61,9 @@ local actives = {
     effects = { { kind = "strike", atkMult = 3, attr = "holy" }, { kind = "spawn", type = "holy", n = 3 } } },
   cleansing_waters = { name = "Cleansing Waters", cd = 6, icon = A.celebras,
     effects = { { kind = "cleanse" }, { kind = "healPct", pct = 0.25 } } },
+  -- Review 2: Celebras's form (below), Cleansing Waters a turn faster with a bigger heal.
+  clear_waters = { name = "Clear Waters", cd = 5, icon = I .. "Spell_Nature_Tranquility",
+    effects = { { kind = "cleanse" }, { kind = "healPct", pct = 0.3 } } },
   boulder = { name = "Boulder", cd = 6, icon = A.princessTheradras,
     effects = { { kind = "strike", atkMult = 5, attr = "nature" }, { kind = "spawn", type = "nature", n = 4 } } },
   earthen_wrath = { name = "Earthen Wrath", cd = 6, icon = A.gemshardHeart,
@@ -81,6 +84,9 @@ local leaders = {
     { kind = "combos", n = 5, family = "beast", base = 2, atk = 2.6 } } },
   grove_ward = { name = "Grove Ward", effects = { { kind = "stat", attr = "holy", hp = 1.2, atk = 1.5 } } },
   redeemed_grove = { name = "Redeemed Grove", effects = { { kind = "stat", attr = "nature", hp = 1.35, rcv = 1.4 } } },
+  -- Review 2: Celebras's form leads like his base, with the material forms' family HP (x1.1 for elementals).
+  grove_reborn = { name = "Grove Reborn", effects = { { kind = "stat", family = "elemental", hp = 1.1 },
+    { kind = "stat", attr = "nature", hp = 1.35, rcv = 1.4 } } },
   earthen_kin = { name = "Earthen Kin", effects = { { kind = "stat", family = "elemental", hp = 1.25, atk = 1.6 } } },
   stone_queen = { name = "Stone Queen", effects = { { kind = "stat", family = "elemental", hp = 1.35 },
     { kind = "combos", n = 5, family = "elemental", base = 2, atk = 2.6 } } },
@@ -111,7 +117,16 @@ local creatures = {
     rarity = 3, hp = { 230, 690 }, atk = { 70, 210 }, rcv = { 28, 84 },
     active = "cleansing_waters", leader = "redeemed_grove",
     awakenings = { "resist_poison", "skill_boost", "enhanced_heal" },
+    -- Review 2 (DESIGN.md "Review 2: Celebras's form"): the one 3-star in the draw pool without a 4-star form. It evolves
+    -- the way the generated boss forms do (Content/Evolutions.lua): its colour's essence at the usual level, 1,000 gold.
+    evolvesTo = "celebras_ascended", evolveItem = "nature_essence", evolveGold = 1000,
     icon = A.celebras, flavor = "Free of the curse, he means to make the falls run clean again." },
+  celebras_ascended = { name = "Celebras, Keeper of the Grove", short = "Grove Keeper", family = "elemental",
+    attr = "nature", sub = "holy", rarity = 4, hp = { 368, 1104 }, atk = { 112, 336 }, rcv = { 44, 134 },
+    active = "clear_waters", leader = "grove_reborn",
+    awakenings = { "resist_poison", "skill_boost", "enhanced_heal", "enhanced_nature" },
+    evolvedFrom = "celebras", asset = "celebras", icon = I .. "Spell_Nature_Tranquility",
+    flavor = "The falls run clean now, and he walks them every morning to keep it that way." },
   princess_theradras = { name = "Princess Theradras", short = "Theradras", family = "elemental", attr = "nature",
     sub = "holy", rarity = 3, hp = { 266, 798 }, atk = { 78, 234 }, rcv = { 20, 60 },
     active = "boulder", leader = "earthen_kin", awakenings = { "hp_plus", "skill_boost", "enhanced_nature" },

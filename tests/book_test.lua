@@ -267,7 +267,8 @@ T.test("family groups partition the entries; dungeon groups match the dungeons' 
   local starter = dun[ids.starter]
   T.eq(ids.starter, 1, "the starter squads come first")
   T.eq(starter.name, "Starter squads")
-  T.eq(starter.total, 26, "12 starters, their 12 evolutions, the Candle Guard's late step (wave 10) and the Shire Steward's (#95)")
+  T.eq(starter.total, 27,
+    "12 starters, their 12 evolutions, the Candle Guard's late step (wave 10), the Shire Steward's (#95) and the Tunnel Warden's (review 2)")
   T.eq(ids.retired, nil, "no retired group without the Skeleton")
   -- A creature that drops in two dungeons is in both groups.
   local function has(g, key) for _, e in ipairs(g.entries) do if e.key == key then return true end end return false end
