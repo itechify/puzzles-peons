@@ -45,7 +45,7 @@ local function wave9Save()
 end
 
 T.test("#100 away: a new id, and the caps line keeps its own", function()
-  T.eq(O.AWAY, "wave10")
+  T.eq(O.AWAY, "v1_0") -- 1.0 (#119) bumped it again for the release notes
   T.eq(O.CAPS_AWAY, "wave8")
 end)
 

@@ -25,7 +25,7 @@ local fmtInt = ns.Util.fmtInt
 
 -- The away page's id: a new id shows the page once more to every established save. Bump it when an update adds
 -- something an existing player should be told about.
-Onboarding.AWAY = "wave10" -- #100: the endgame, the tournament and the holidays (wave 10)
+Onboarding.AWAY = "v1_0" -- 1.0 (#119): the release notes and How to play (wave10 was #100's endgame, tournament, holidays)
 -- Wave 8: the away page's "Level caps rose" line belongs to this id. #100: a save that never saw this id's page (it
 -- skipped wave 8) still hears it on a later id's page, once: the page that tells it marks tutorial.caps_<AWAY>, so
 -- Settings' What's new keeps the line, and away_<CAPS_AWAY>, so the update after that does not lead with it.
@@ -321,4 +321,43 @@ function Onboarding.away(db, now)
     add("quartermaster", "Release spares for Commendations, then shop at the Quartermaster.", "quartermaster")
   end
   return out
+end
+
+---------------------------------------------------------------------------------------------------- replay
+
+-- 1.0 (#119): "Play the tutorial floor again" on the How to play screen. The core starts a tutorial run only while
+-- profile.tutorial.drag is false (Game.startRun), and any move of any run sets it again, so "your next Elwynn run" would
+-- be lost to a run elsewhere. This does both in one commit: it clears drag and the two tutorial-floor hints (active,
+-- target) and starts the tutorial dungeon's first stage at once, with no helper (the tutorial run refuses one).
+-- Refuses during a run ("runInProgress") and before a squad is chosen ("noStarter"). When the start fails the flags go
+-- back as they were, so a refusal changes nothing. Returns what Game.startRun returns: run, events or nil, reason.
+local function tutorialDungeon()
+  for _, key in ipairs(ns.DungeonOrder or {}) do
+    local d = ns.Dungeons[key]
+    if type(d) == "table" and type(d.tutorial) == "table" then return key end
+  end
+  return nil
+end
+Onboarding.tutorialDungeon = tutorialDungeon
+
+function ns.Game.replayTutorial(db, seed)
+  local p = db and db.profile
+  if type(p) ~= "table" then return nil, "noCore" end
+  if db.run then return nil, "runInProgress" end
+  if not p.starter then return nil, "noStarter" end
+  local key = tutorialDungeon()
+  if not key then return nil, "noTutorial" end
+  if type(p.tutorial) ~= "table" then p.tutorial = {} end
+  local t = p.tutorial
+  local before = { drag = t.drag, active = t.active, target = t.target }
+  t.drag, t.active, t.target = false, false, false
+  local first = ns.Stages and ns.Stages.list(key)[1]
+  local opts = first and { stage = ns.Stages.runKey(first) } or nil
+  local run, extra = ns.Game.startRun(db, key, seed, opts)
+  if not run then
+    -- A refused start leaves the save as it was.
+    t.drag, t.active, t.target = before.drag, before.active, before.target
+    return nil, extra
+  end
+  return run, extra
 end

@@ -137,6 +137,75 @@ function D.featureHintDone(name)
   if p and FEATURES[name] then flags(p)["hint_" .. name] = true end
 end
 
+-- 1.0 (#119): has a system opened? The How to play page asks without opening anything (D.featureOpen writes the sticky
+-- flags and marks hints seen; Help only reads): the sticky flag, or what would open it now.
+function D.featurePeek(name)
+  local spec = FEATURES[name]
+  if not spec then return true end
+  if not spec.core() then return false end
+  local p = D.profile()
+  if not p then return false end
+  if type(p.tutorial) == "table" and p.tutorial["open_" .. name] == true then return true end
+  return spec.used(p) == true or spec.ready(p) == true
+end
+
+-- 1.0 (#119): what opens each system, in words, for Help's locked blocks. Names come from the content.
+local function dungeonName(key)
+  local d = ns.Dungeons and ns.Dungeons[key]
+  return d and d.name or key
+end
+function D.featureGate(name)
+  if name == "assists" then return "Opens when you clear " .. dungeonName("westfall") .. "." end
+  if name == "badges" then
+    local first = ns.TeamBadgeOrder and ns.TeamBadges and ns.TeamBadges[ns.TeamBadgeOrder[1]]
+    return "Opens when you clear " .. dungeonName(first and first.dungeon or "elwynn") .. "."
+  end
+  if name == "upgrades" then return "Opens with your first evolution material." end
+  if name == "awaken" then return "Opens with your first Idol of Awakening, or a duplicate recruit." end
+  if name == "latents" then return "Opens with your first latent token." end
+  if name == "tomes" then
+    local rank = ns.Tomes and ns.Tomes.OPEN_RANK
+    return "Opens with your first Tome" .. (rank and (", or at Adventurer Rank " .. ns.Util.fmtInt(rank)) or "") .. "."
+  end
+  return nil
+end
+
+-- 1.0 (#119): Help's "Show tips again". Clears the one-time hints so each shows once more: the helper hint, the Team
+-- systems' hints (hint_<feature>), the Recruit crank, the battle's contextual hints (Battle/Hints.lua keys them by
+-- name, and heroic_<modifier>) and the tutorial floor's two (active, target). It keeps what is not a tip:
+--   drag            the drag lesson (only "Play the tutorial floor again" resets it)
+--   helperBorrowed  a fact about the save (the helper question before a run depends on it)
+--   news_caps, finale, away_*, caps_*   pages that must not come back
+--   open_*          a system that has opened stays open
+--   seen_*          the nav buttons' "new" dots
+-- The systems' notices (hint_<system>: "New: the Bounty Board") are cleared with the rest, as the 1.0 audit asks, so a
+-- system whose notice is a toast tells it once more.
+-- Returns how many flags it cleared.
+local KEEP = { drag = true, helperBorrowed = true, news_caps = true, finale = true }
+local KEEP_PREFIX = { "^away_", "^caps_", "^open_", "^seen_" }
+function D.tipFlagKept(k)
+  if type(k) ~= "string" or KEEP[k] then return true end
+  for _, pat in ipairs(KEEP_PREFIX) do if k:find(pat) then return true end end
+  return false
+end
+
+function D.resetTips()
+  local p = D.profile()
+  if not p or type(p.tutorial) ~= "table" then return 0 end
+  local defaults = ns.Profile and ns.Profile.new and ns.Profile.new().tutorial or nil
+  local n = 0
+  local clear = {}
+  for k, v in pairs(p.tutorial) do
+    if v == true and not D.tipFlagKept(k) then clear[#clear + 1] = k end
+  end
+  for _, k in ipairs(clear) do
+    -- A flag the profile defaults (active, target, helperHint) goes back to false; Profile.repair would refill nil.
+    if type(defaults) == "table" and defaults[k] ~= nil then p.tutorial[k] = false else p.tutorial[k] = nil end
+    n = n + 1
+  end
+  return n
+end
+
 -- For the self-check and QA: every system's state in one table.
 function D.featureStates()
   local out = {}

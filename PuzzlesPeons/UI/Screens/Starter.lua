@@ -212,6 +212,15 @@ local function create(parent)
   f.sub = W.Text(f, "small", "Each crew plays differently. You keep the one you pick.", "dim")
   f.sub:SetPoint("TOP", f.title, "BOTTOM", 0, -3)
 
+  -- 1.0 (#119): How to play, before the choice. "starterHelp" is the Help screen without the nav strip, with a way back.
+  -- At the header's right: the three cards fill the height below it.
+  f.guide = W.Button(f, {
+    text = "How to play", width = 84, height = 18, font = "small", style = "quiet",
+    tooltip = "How to play", tooltipBody = "How moving orbs, combos, attributes and teams work.",
+    onClick = function() UI.Show("starterHelp") end,
+  })
+  f.guide:SetPoint("TOPRIGHT", f, "TOPRIGHT", -G, -6)
+
   f.cards = {}
   for i = 1, 3 do
     local card = createCard(f, f)
@@ -234,6 +243,7 @@ local function create(parent)
   function f:SetChoosing(choosing)
     self.title:SetShown(choosing)
     self.sub:SetShown(choosing)
+    self.guide:SetShown(choosing and ns.Screens.starterHelp ~= nil)
     for i = 1, 3 do
       self.cards[i]:SetShown(choosing and self.cards[i].squad ~= nil)
     end
