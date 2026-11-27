@@ -11671,6 +11671,160 @@ const tomesScenario = (ctx, scale) => {
 scenario('tomes87', 'TOMES OF KNOWLEDGE (#87) through the real UI: Upgrades opens the Tomes panel, a bench creature is fed one tome and then all it can use, a creature at its cap refuses, the Scribe makes Minor Tomes from essences, the Quartermaster lists the rank-gated veteran stock and sells it by the week, and a bounty poster names its tome', (ctx) => tomesScenario(ctx, 1));
 scenario('tomes87Small', 'the same at UI scale 0.64', (ctx) => tomesScenario(ctx, 0.64));
 
+// ---- #102: late rewards that do something. The holidays' Greater tier (levels 30 to 40, opened by Gnomeregan): the panel's
+// Lesser / Greater tabs, its locked state, a Greater stage won on the festival's painted stage with no Candles and five
+// times the gift's gold, and its limited recruit joining at level 30. Then the Tomes panel's "Feed a bench creature" at the
+// cap, and the Quartermaster's Idol row that hides while every owned awakening is open.
+const greaterScenario = (ctx, scale) => {
+  const qa = ctx.make({ seed: 10210 + (scale === 1 ? 0 : 1), uiScale: scale, anim: 'minimal', serverTime: evAt(2026, 12, 20) });
+  qa.chooseStarter('murloc');
+  const EB = `${HOME}.eventBanner`, EP = `${HOME}.eventPanel`;
+  const panelOpen = () => qa.lua1(`return ${EP} ~= nil and ${EP}:IsVisible()`) === true;
+  const openPanel = () => { if (!panelOpen()) qa.clickRegion(EB, 'event banner'); };
+  const rowState = (i) => qa.lua1(`local r = ${EP}.rows[${i}]; return r.name:GetText() .. ":" .. r.start.label:GetText()`);
+  const detail = (i) => plain(qa.lua1(`return ${EP}.rows[${i}].detail:GetText()`));
+  const tab = (i) => plain(qa.lua1(`return ${EP}.tabs[${i}].label:GetText()`));
+  const fits = (expr) => qa.lua1(`local f = ${expr}; return (f:GetStringWidth() or 0) <= f:GetWidth() + 0.5`) === true;
+  const checkPanel = (where) => {
+    for (let i = 1; i <= 3; i++) {
+      qa.check(fits(`${EP}.rows[${i}].detail`) && fits(`${EP}.rows[${i}].name`), `${where}: stage row ${i} fits`);
+      const row = rectOf(qa, `${EP}.rows[${i}]`), panel = rectOf(qa, EP);
+      qa.check(row && panel && row.b >= panel.b - 0.5, `${where}: stage row ${i} sits inside the panel`);
+    }
+    for (let i = 1; i <= 2; i++) {
+      qa.check(qa.lua1(`local b = ${EP}.tabs[${i}]; return b.label:GetStringWidth() <= b:GetWidth() - 4`) === true, `${where}: tab ${i}'s label fits`);
+      qa.check(!overlaps(rectOf(qa, `${EP}.tabs[${i}]`), rectOf(qa, `${EP}.rows[1]`)), `${where}: tab ${i} clears the first row`);
+    }
+    qa.check(fits(`${EP}.gift`), `${where}: the gift line fits`);
+  };
+  qa.lua1(`local p = PuzzlesPeonsDB.profile; p.tutorial.drag = true; p.tutorial.helperHint = true
+    for _, k in ipairs({ "elwynn", "westfall" }) do p.dungeons[k] = { unlocked = true, clears = 1 }; PP_NS.Stages.markCleared(p.dungeons[k], k) end
+    PP_PROBE.setLevels(30); return 1`);
+  toHome(qa);
+  openPanel();
+  qa.check(panelOpen(), 'the Winter Veil panel opens');
+  qa.check(tab(1) === 'Lesser   Lv 9 to 20' && tab(2) === 'Greater   Locked, Lv 30 to 40', `the panel has a tab for each tier (${tab(1)} / ${tab(2)})`);
+  qa.check(qa.lua1(`return ${EP}.tabs[1].ppSelected`) === true, 'the Lesser tier shows first');
+  qa.check(rowState(1) === 'The Snowy Road:Start', `the Lesser stages as before (${rowState(1)})`);
+  checkPanel('the Lesser tab');
+  qa.check(/Opens when you clear Gnomeregan/.test(qa.tipOf(`${EP}.tabs[2]`)), 'the Greater tab says what opens it');
+  qa.unhover();
+  qa.clickRegion(`${EP}.tabs[2]`, 'Greater tab');
+  qa.check(qa.lua1(`return ${EP}.tabs[2].ppSelected`) === true, 'the Greater tab is selected');
+  qa.check(rowState(1) === 'The Snowy Road:Locked' && /Clear Gnomeregan first/.test(detail(1)), `a locked Greater tier names its gate (${rowState(1)}: ${detail(1)})`);
+  qa.check(qa.lua1('local r, why = PP_NS.UI.Data.startEvent("event_winter_veil_greater", "snowy_road_greater"); return why') === 'Clear Gnomeregan to open the Greater tier.',
+    'a start before Gnomeregan is refused with the reason');
+  checkPanel('the locked Greater tab');
+  // Gnomeregan cleared: the Greater tier opens.
+  qa.lua1(`local p = PuzzlesPeonsDB.profile; p.dungeons.gnomeregan = { unlocked = true, clears = 1 }; PP_NS.Stages.markCleared(p.dungeons.gnomeregan, "gnomeregan"); return 1`);
+  toHome(qa);
+  openPanel();
+  qa.check(qa.lua1(`return ${EP}.tabs[2].ppSelected`) === true, 'the panel keeps the Greater tab');
+  qa.check(tab(2) === 'Greater   Lv 30 to 40', `the Greater tab opens (${tab(2)})`);
+  qa.check(rowState(1) === 'The Snowy Road:Start' && rowState(2) === 'Alterac Foothills:Locked', `its first stage starts (${rowState(1)} ${rowState(2)})`);
+  qa.check(/First win: 340 gold/.test(detail(1)) && !/Candle/.test(detail(1)), `the Greater stage says its level and first clear, no Candles (${detail(1)})`);
+  const giftLine = plain(qa.lua1(`return ${EP}.gift:GetText()`));
+  qa.check(/1,000 gold/.test(giftLine), `the gift line quotes five times the gold (${giftLine})`);
+  qa.check(/at level 30/.test(plain(qa.lua1(`return ${EP}.recruitText:GetText()`))), 'the recruit line says it joins at level 30');
+  checkPanel('the open Greater tab');
+  qa.hoverSweep();
+  qa.unhover();
+  // The first Greater stage through Start, on the festival's painted stage.
+  qa.clickRegion(`${EP}.rows[1].start`, 'The Snowy Road (Greater) Start');
+  qa.advance(1500);
+  qa.check(qa.screen() === 'battle' && qa.lua1('return PuzzlesPeonsDB.run.dungeon .. ":" .. PuzzlesPeonsDB.run.stage') === 'event_winter_veil_greater:snowy_road_greater', 'Start plays the Greater stage');
+  const look = qa.lua1(`local S = PP_NS.Screens.battle._state(); local o = {}
+    for li, l in ipairs(S.layers) do o[li] = (l.tex:match("([%w_]+)$") or "?") end return (S.layersPainted and "painted:" or "fallback:") .. table.concat(o, ",")`);
+  qa.check(look === 'painted:winter_veil_far,winter_veil_mid,winter_veil_floor', `the Greater tier plays on Winter Veil's painted stage (${look})`);
+  const weak = () => { qa.lua1('local r = PuzzlesPeonsDB.run; if r then for _, e in ipairs(r.enemies) do if not e.dead then e.hp = 1; e.def = 0; e.atk = 0; e.status = {}; e.cd = 9 end end r.hp = r.maxHp end return 1'); };
+  weak();
+  const r1 = qa.playRun({ stats: ctx.stats, maxMoves: 60, actives: false, targets: false, hover: false, onTurn: weak });
+  qa.check(r1.result === 'victory', `the Greater stage is won (${r1.result}, ${r1.moves} moves, ${JSON.stringify(r1).slice(0, 200)})`);
+  qa.check(qa.lua1(`local r = PuzzlesPeonsDB.lastResult; local n = 0
+    for _, g in ipairs(r.currency and r.currency.grants or {}) do if g.source == "event" or g.source == "firstClear" then n = n + g.amount end end
+    return n == 0 and r.eventGift ~= nil and r.unlockedStage == "alterac_foothills_greater" and PuzzlesPeonsDB.profile.events == nil`) === true,
+    'the win pays no event or first-clear Candle, brings the gift and opens the next Greater stage');
+  qa.check(qa.containing('Gaily Wrapped Present:').length > 0, 'Results names the present');
+  qa.leaveResults('Continue');
+  // The last Greater stage: the Greench brings Metzen at level 30.
+  qa.lua1(`local p = PuzzlesPeonsDB.profile; local d = p.dungeons.event_winter_veil_greater or { unlocked = true, clears = 0 }
+    p.dungeons.event_winter_veil_greater = d; d.stages = d.stages or {}; d.stages.alterac_foothills_greater = { clears = 1, best = 7 }
+    for _, k in ipairs({ "active", "bind", "comboShield", "absorb", "blight", "target", "poison", "atkDown", "lock" }) do p.tutorial[k] = true end
+    assert(PP_NS.Game.startRun(PuzzlesPeonsDB, "event_winter_veil_greater", 10211, { now = PP_NS.UI.Data.clock() }))
+    PP_NS.UI.Show("battle"); return 1`);
+  qa.settle();
+  weak();
+  const r2 = qa.playRun({ stats: ctx.stats, maxMoves: 80, actives: false, targets: false, hover: false, onTurn: weak });
+  qa.check(r2.result === 'victory', `the Greench is beaten (${r2.result})`);
+  const metzen = qa.lua1(`for _, rec in ipairs(PuzzlesPeonsDB.lastResult.recruits) do if rec.key == "metzen_the_reindeer" then
+    local e = PuzzlesPeonsDB.profile.collection[rec.uid]; return (rec.duplicate and "dup:" or "new:") .. e.level end end return "none"`);
+  qa.check(metzen === 'new:30', `Metzen joins at level 30 (${metzen})`);
+  qa.lua1(`${RES}.timeline:Finish(); return 1`); qa.advance(100);
+  qa.check(qa.containing('Metzen').length > 0, 'Results lists Metzen');
+  qa.leaveResults('Continue');
+  toHome(qa);
+  openPanel();
+  qa.check(qa.lua1(`return ${EP}.rows[1].tick:IsShown()`) === false && /Best: \d+ turns|Cleared/.test(detail(1)), `a won Greater stage shows its best, not a yearly tick (${detail(1)})`);
+  qa.clickRegion(`${EP}.tabs[1]`, 'Lesser tab');
+  qa.check(qa.lua1(`return ${EP}.tabs[1].ppSelected`) === true && /This year: 1 Candle/.test(detail(1)), `the Lesser tier still holds the year's Candles (${detail(1)})`);
+  checkPanel('back on the Lesser tab');
+  qa.checkIdle('home idle after the Greater tier');
+
+  // The Tomes panel at the cap points to a bench creature.
+  const TP = `${TEAMS}.tomesPanel`, UP = `${TEAMS}.upgradePanel`;
+  const lead = qa.lua1(`local p = PuzzlesPeonsDB.profile; local uid = PP_NS.Profile.teamUids(p)[1]; local e = p.collection[uid]
+    e.level = PP_NS.Progression.levelCap(e); e.xp = 0
+    p.adventurerRank = { xp = PP_NS.Rank.threshold(50), rest = 0 }; p.items.tome_minor = 3
+    PP_PROBE.give("harvest_golem", 1)
+    PP_BENCH = PP_NS.UI.Data.tomeBenchPick(uid).uid; return uid`);
+  const benchName = qa.lua1('return PP_NS.UI.Data.tomeBenchPick(PP_NS.Profile.teamUids(PuzzlesPeonsDB.profile)[1]).name');
+  const benchLevel = qa.lua1('return PuzzlesPeonsDB.profile.collection[PP_BENCH].level');
+  qa.lua1(`PP_NS.UI.Show("team", ${lead}); return 1`);
+  qa.advance(300);
+  qa.clickRegion(`${TEAMS}.upgrades`, 'Upgrades');
+  qa.clickRegion(`${UP}.tomes`, 'Tomes');
+  qa.check(qa.lua1(`return ${TP}:IsShown() and ${TP}.bench:IsShown()`) === true, 'a creature at its cap gets "Feed a bench creature"');
+  qa.check(qa.lua1(`local b = ${TP}.bench; return b.label:GetStringWidth() <= b:GetWidth() - 4`) === true, 'its label fits');
+  qa.check(!overlaps(rectOf(qa, `${TP}.bench`), rectOf(qa, `${TP}.title`)), 'it clears the title');
+  qa.check(qa.tipOf(`${TP}.bench`).includes(`${benchName} is level ${benchLevel}`), `its tooltip names the bench creature (${benchName})`);
+  qa.unhover();
+  qa.clickRegion(`${TP}.bench`, 'Feed a bench creature');
+  qa.check(qa.lua1(`return ${TP}.uid == PP_BENCH and not ${TP}.bench:IsShown()`) === true, 'the panel turns to the bench creature');
+  qa.check(plain(qa.lua1(`return ${TP}.summary:GetText()`)).startsWith(`${benchName}   Level ${benchLevel}`), 'and names it');
+  qa.clickRegion(`${TP}.rows[1].feedOne`, 'Feed 1 Minor Tome');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.items.tome_minor') === 2 && qa.lua1(`local e = PuzzlesPeonsDB.profile.collection[PP_BENCH]; return e.level > ${benchLevel} or e.xp > 0`) === true,
+    'the bench creature takes the tome');
+  qa.clickRegion(`${TP}.done`, 'Done');
+  qa.check(qa.lua1(`return ${UP}:IsShown() and ${UP}.uid == PP_BENCH`) === true, 'Done goes back to Upgrades for the bench creature');
+  qa.clickRegion(`${UP}.done`, 'Done');
+
+  // The Quartermaster's Idol row: shown while an awakening is locked, hidden once every one is open.
+  qa.lua1(`local p = PuzzlesPeonsDB.profile; p.commendations = 100
+    p.tutorial.open_quartermaster = true; p.tutorial.hint_quartermaster = true; p.tutorial.seen_quartermaster = true; return 1`);
+  toHome(qa);
+  qa.mustClickText('Recruit'); qa.advance(200);
+  qa.mustClickText('Quartermaster'); qa.advance(300);
+  const idolListed = () => qa.lua1(`for _, it in ipairs(${RECRUIT}.shop.items) do if it.key == "idol_of_awakening" then return true end end return false`) === true;
+  qa.check(idolListed(), 'with locked awakenings the Quartermaster sells the Idol');
+  qa.lua1(`for _, e in pairs(PuzzlesPeonsDB.profile.collection) do e.awoken = nil end PP_NS.UI.Refresh(); return 1`);
+  qa.mustClickText('Dungeons'); qa.advance(100);
+  qa.mustClickText('Recruit'); qa.advance(200);
+  qa.mustClickText('Quartermaster'); qa.advance(300);
+  qa.check(!idolListed(), 'with every awakening open the Idol row is gone');
+  qa.check(!!shopCell(qa, 'fire_essence'), 'the rest of the stock stays');
+  qa.lua1('local p = PuzzlesPeonsDB.profile; local uid = PP_PROBE.give("timber_wolf", 1); p.collection[uid].awoken = 0; PP_NS.UI.Refresh(); return 1');
+  qa.mustClickText('Dungeons'); qa.advance(100);
+  qa.mustClickText('Recruit'); qa.advance(200);
+  qa.mustClickText('Quartermaster'); qa.advance(300);
+  qa.check(idolListed(), 'a new creature with a locked awakening brings the Idol back');
+  qa.hoverSweep(); qa.unhover();
+  toHome(qa);
+  qa.checkIdle('home after the late rewards');
+  qa.harvest('greater102');
+};
+scenario('greater102', "LATE REWARDS (#102) through the real UI: a holiday's Greater tier behind Gnomeregan with its own tab, a Greater stage won on the festival's painted stage with no Candles and five times the gift's gold, the limited recruit joining at level 30; the Tomes panel turning to a bench creature at the cap; the Quartermaster's Idol row hiding while every awakening is open", (ctx) => greaterScenario(ctx, 1));
+scenario('greater102Small', 'the same at UI scale 0.64', (ctx) => greaterScenario(ctx, 0.64));
+
 
 // ---- Zones for levels 25 to 40 (#88): Hillsbrad, Arathi and Stranglethorn (Eastern Kingdoms), the Stonetalon Mountains,
 // Ashenvale and Thousand Needles (Kalimdor). They open after the Stockade, the Kraul and Gnomeregan (Core/Zones.lua reads
