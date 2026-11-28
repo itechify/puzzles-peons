@@ -4085,10 +4085,18 @@ included." and a button. If a saved team meets the rule with the same helper, th
 helper" opens the helper list. The row pushes the grade chips and the board down, and the board then shows five rows instead
 of six. During a run the row is hidden, since teams cannot change.
 
-**The week's end.** The first look in a new week (Home, a heard score, or a Start) closes the old week: your place on its board
-(one plus the scores above yours) and, with at least five scores on it (yours included) and first place (a tie counts), a
-bonus of 300 gold and 10 Commendations. It never pays Candles, since the other scores came over the wire. It is paid once. The
-panel then shows "Last week: 1st of 6".
+**The week's end.** The first look in a new week (Home, a heard score, or a Start) closes the old week and keeps your place on
+its board (one plus the scores above yours). The panel then shows "Last week: 1st of 6". A place pays nothing (1.0). Until
+1.0, first of five or more paid 300 gold and 10 Commendations; it went because every other score on the board comes over the
+wire, where a one-line `/script` can send any number, so a forged score could take the bonus from an honest player. A save
+that was paid before keeps its "First place paid ..." line for that week.
+
+**Hidden players (1.0).** A right-click on another player's row asks "Hide <name>?". Hiding takes their entry off the board
+now and drops their scores from then on (`Tournament.hear` returns "hidden"), every week, until the player shows them again.
+"Hidden (N)" sits left of Ask again when anyone is hidden: its tooltip names up to ten, and a click asks "Show hidden
+players?" and clears the list. A shown player's score returns the next time they send it, or on Ask again (once a minute).
+The list is `profile.tournament.hidden = { [norm] = name }`, at most 50, kept through the week's end and a draw change, and
+cleaned by `Tournament.repair` like the board (an optional field, so no save version change).
 
 **Home** (from the Shadowfang clear, with no run in progress): the card sits at the right of the banner row. It fills the row
 alone or takes half of it beside the daily banner, and shows your best grade and score, your place, or the time left to the

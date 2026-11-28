@@ -94,7 +94,7 @@ function checks() {
     qa.advance(1500);
     const t = texts(qa);
     qa.check(finaleShown(qa) && t[0] === 'Puzzles & Peons' && t[1] === '', `the credits page has no ending (${t[0]})`);
-    qa.check(t.includes('Thanks for playing Puzzles & Peons.') && t.includes('Made by the Puzzles & Peons contributors.'), 'it thanks and credits');
+    qa.check(t.includes('Thanks for playing Puzzles & Peons.') && t.includes('Made by egberticus on Discord (itechify on GitHub).'), 'it thanks and credits');
     qa.check(!t.includes('Still out there:'), 'no "Still out there" before the chain is done');
     qa.check(qa.lua1('local t = PuzzlesPeonsDB.profile.tutorial; return t and t.finale') === undefined, 'the finale flag stays unset');
     const cut = finaleCut(qa);
@@ -122,7 +122,7 @@ function checks() {
       qa.check(t.includes('Dungeons cleared=20 / 20'), `20 of 20 dungeons (${t.slice(2, 6).join(', ')})`);
       const goals = qa.lua1(`local n = 0 for _, r in ipairs(${F}.goals) do if r:IsShown() then n = n + 1 end end return n`);
       qa.check(t.includes('Still out there:') && goals >= 1 && goals <= 4, `"Still out there:" with 1 to 4 lines (${goals})`);
-      qa.check(t.includes('Thanks for playing Puzzles & Peons.') && t.includes('Made by the Puzzles & Peons contributors.'), 'thanks and credits');
+      qa.check(t.includes('Thanks for playing Puzzles & Peons.') && t.includes('Made by egberticus on Discord (itechify on GitHub).'), 'thanks and credits');
       qa.check(qa.lua1(`local n = 0 for _, p in ipairs(${F}.portraits) do if p:IsShown() then n = n + 1 end end return n`) === 5, 'the team of five in a row');
       qa.note(t.join(' / '));
       const fits = finaleFits(qa);
@@ -140,16 +140,21 @@ function checks() {
       qa.checkIdle('the finale open');
       // The window closed with the finale up (Esc, combat) and opened again: the finale keeps its place and the pages
       // behind it keep waiting (the away page is not marked seen under it, the Ledger does not stamp under it).
-      qa.esc();
-      qa.check(qa.shown() === false, 'Esc closes the window');
+      // #123: Esc closes the finale first (it is the top panel, like Keep playing), so the window is closed directly here.
+      qa.lua1('PuzzlesPeonsFrame:Hide() return 1');
+      qa.advance(100);
+      qa.check(qa.shown() === false, 'the window closes with the finale up');
       qa.open();
       qa.advance(400);
       qa.check(finaleShown(qa) && !awayShown(qa) && !ledgerShown(qa), 'reopened, the finale is still up and the pages still wait');
       qa.check(qa.lua1('local t = PuzzlesPeonsDB.profile.tutorial; for k, v in pairs(t) do if k:find("^away_") and v then return true end end return false') === false,
         'the away page is not marked seen under it');
-      qa.mustClickText('Keep playing');
+      // #123: at the small scale Esc closes it instead, as the top panel; the window stays and the pages follow the same way.
+      if (scale === 1) qa.mustClickText('Keep playing');
+      else qa.esc();
       qa.advance(400);
-      qa.check(!finaleShown(qa) && qa.screen() === 'home', 'Keep playing closes it on Home');
+      qa.check(!finaleShown(qa) && qa.screen() === 'home' && qa.shown() === true,
+        `${scale === 1 ? 'Keep playing' : 'Esc'} closes it on Home and the window stays`);
       qa.check(awayShown(qa), 'the away page follows it');
       const notes = qa.lua1(`local p = PP_NS.AwayUI.frame.panel; if not p.notesTitle:IsShown() then return "" end
         local o = { p.notesTitle:GetText() } for _, n in ipairs(p.notes) do if n.text:IsShown() then o[#o + 1] = n.text:GetText() end end

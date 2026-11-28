@@ -117,7 +117,7 @@ const INVENTORY = (now) => `local ns = PP_NS; local db = PuzzlesPeonsDB; local p
     local g = {}
     for _, gr in ipairs(ns.TournamentGrades) do g[#g + 1] = gr.id .. " >= " .. gr.min .. ": " .. gr.commendations .. " Comm" .. (gr.candles and (", " .. gr.candles .. " Candle") or "") end
     say("TOURNAMENT open " .. tostring(ns.Tournament.isOpen(p)) .. "; saved: " .. (type(t) == "table" and ("week " .. tostring(t.week) .. ", best " .. tostring(t.best) .. ", grade " .. tostring(t.grade) .. ", champion weeks " .. tostring(t.champion)) or "none"))
-    say("  grades: " .. table.concat(g, "; ") .. "; top of a 5+ board: " .. ns.TournamentTop.gold .. " gold, " .. ns.TournamentTop.commendations .. " Comm")
+    say("  grades: " .. table.concat(g, "; ") .. (ns.TournamentTop and ("; top of a 5+ board: " .. ns.TournamentTop.gold .. " gold, " .. ns.TournamentTop.commendations .. " Comm") or "; no prize for a place (1.0)"))
   end)
 
   sec("events", function()

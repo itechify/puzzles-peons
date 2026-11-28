@@ -72,9 +72,8 @@ ns.TournamentGrades = {
   { id = "C", min = 0, commendations = 4 },
 }
 
--- Placing first on the board at the week's end: paid when the week is settled, if the board had at least `minEntries`
--- scores (the player's own included). Gold and Commendations, never Candles: the other scores came over the wire.
-ns.TournamentTop = { minEntries = 5, gold = 300, commendations = 10 }
+-- 1.0: no prize for a place on the board. Its other scores came over the wire, where anyone can forge one, so a
+-- first-place bonus could be taken from an honest player. The grades above are the prizes.
 
 -- The tournament's dungeon. Not in ns.DungeonOrder: never a chain step, never on the dungeon list, no medals, Heroic,
 -- trophy or unlock. Its floors are rebuilt for each week (Core/Tournament.install); these are week 0's shape, so the entry

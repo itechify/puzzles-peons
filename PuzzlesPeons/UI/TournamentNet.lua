@@ -243,7 +243,7 @@ local function onMessage(prefix, text, channel, sender)
   local w = week()
   if not w then return drop("noClock") end
   if msg.week ~= w then return drop("notThisWeek") end
-  -- A new week closes the old board first (its first-place bonus is judged on the old scores).
+  -- A new week closes the old board first (its place is judged on the old scores).
   if ns.Game and ns.Game.settleTournament then ns.Game.settleTournament(db, ns.UI.Data.clock()) end
   if kind == "request" then
     if not ownText() then return end

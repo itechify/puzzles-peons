@@ -19,7 +19,8 @@ The first full release. Your save from any 0.x build carries over.
 - A team of five plus a borrowed helper from your guild or friends.
 - Candles, earned by playing WoW, for recruit draws, continues and the Candle shop. Nothing is sold.
 - Daily dungeons, the Bounty Board, Feats, the Innkeeper's Ledger and nine holiday events.
-- Weekly Ranking Tournaments with guild and friend boards.
+- Weekly Ranking Tournaments with guild and friend boards. Prizes come from your grade. A place on the board pays
+  nothing, since anyone can send a made-up score, and a right-click on a name hides that player from your board.
 - New: if a guildmate runs a newer version, you get one chat line a session telling you to update.
 
 ### Quality of life

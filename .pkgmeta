@@ -11,7 +11,10 @@
 # in every folder, which the packager's docs do not state: compare the package's file list with
 # `tools/install.sh --dry-run` once.
 #
-# Left out until the user decides: license, the store project ids (toc X-Curse-Project-ID, X-Wago-ID),
+# The license is GPL-3.0 (LICENSE, toc X-License). Unchecked: that the packager copies the root LICENSE into the package
+# folder after move-folders; if the test package lacks it, add LICENSE to the addon folder instead.
+#
+# Left out until a store project exists: the store project ids (toc X-Curse-Project-ID, X-Wago-ID),
 # manual-changelog (CHANGELOG.md comes with the 1.0 release) and a @project-version@ token in the toc.
 
 package-as: PuzzlesPeons

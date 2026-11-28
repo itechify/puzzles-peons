@@ -111,6 +111,7 @@ function D.tournamentInfo(clock)
   for _, m in ipairs(offenders or {}) do out.offenders[#out.offenders + 1] = D.name and D.name(m.key) or m.key end
   if not ok then out.fix = D.tournamentFix(p, built.rule, offenders, helper) end -- #101
   out.rows, out.place, out.of = Tour.standings(p, meName())
+  if Tour.hiddenNames then out.hidden, out.hiddenCount = Tour.hiddenNames(p) end
   out.grades = {}
   for _, g in ipairs(ns.TournamentGrades) do
     out.grades[#out.grades + 1] = { id = g.id, min = g.min, prize = D.tournamentPrize(g),
@@ -152,7 +153,7 @@ function D.tournamentStanding(info)
   return line
 end
 
--- What last week ended with, or nil: "Last week: 1st of 6. Bonus: 300 gold and 10 Commendations."
+-- What last week ended with, or nil: "Last week: 1st of 6." A week paid before 1.0 adds its first-place line.
 function D.tournamentLastLine(info)
   local l = info and info.last
   if type(l) ~= "table" or not l.place then return nil end
@@ -163,6 +164,15 @@ function D.tournamentLastLine(info)
     text = text .. "."
   end
   return text
+end
+
+-- Hide a player from the board, or show every hidden one again (1.0).
+function D.tournamentHide(norm, name)
+  return D.game("hideTournamentPlayer", norm, name)
+end
+
+function D.tournamentShowHidden()
+  return D.game("showTournamentPlayers")
 end
 
 function D.startTournament()
