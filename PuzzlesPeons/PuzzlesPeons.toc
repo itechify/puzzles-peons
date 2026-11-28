@@ -2,7 +2,7 @@
 ## Title: Puzzles & Peons
 ## Notes: Collect Warcraft creatures, build a team and match orbs through miniature dungeons.
 ## Author: Puzzles & Peons contributors
-## Version: 0.1.0
+## Version: 1.0.0
 ## Category: Minigames
 ## IconTexture: Interface\Icons\INV_Misc_Head_Murloc_01
 ## SavedVariables: PuzzlesPeonsDB
