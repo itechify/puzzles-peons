@@ -1236,7 +1236,7 @@ The ending (#120).
 - [ ] The finale's "new forms you can evolve" line shows the first evolvable creature's icon (the emulator lacks that art).
 - [ ] What's new leads with "New in 1.0.0:" and six lines, each on one line, at UI scale 1.0 and 0.64.
 
-Problem reports (#121).
+Problem reports (#121). The report is the addon's first multi-line EditBox in a ScrollFrame (no template); the offline API audit confirms both, and `OnMouseWheel` on an EditBox only from Blizzard's XML.
 - [ ] `/pp report`: Ctrl+A and Ctrl+C copy the text.
 - [ ] The box is as tall as its text (`GetStringHeight` on a hidden FontString), since the client does not resize a multi-line EditBox.
 - [ ] The mouse wheel over the box scrolls it, and a second click on selected text drops the selection.
@@ -1246,10 +1246,11 @@ Problem reports (#121).
 Versions (#122). Needs two clients on different toc versions in one guild.
 - [ ] The older client prints "A guildmate runs a newer Puzzles & Peons (X). Update to see their helpers and scores." once a session, and still lists the newer one's helper and score.
 
-Esc and the key binding (#123).
+Esc and the key binding (#123). New API use: `HookScript` (each panel's OnShow and OnHide) and `Bindings.xml`.
 - [ ] Esc with one panel up, and with two (Release, then its Confirm), in and out of combat with Stay open: each Esc closes one layer.
 - [ ] No "action blocked" message after Esc in combat.
 - [ ] Alt+Z with a panel up closes nothing.
 - [ ] `Bindings.xml` loads: Key Bindings shows a Puzzles & Peons section with "Open or close the window".
 - [ ] The key opens and closes the window, also in combat.
 - [ ] Die or zone with a panel up: the top panel closes and the window stays open.
+- [ ] The "?" with the finale or the report up closes it and shows Help on top.
