@@ -5,8 +5,8 @@
 #   scripts/release.sh --force <version>    replace a zip of that version that already exists
 #
 # Steps: runs scripts/test.sh (any failure stops the release), stages the addon with tools/install.sh (so the zip holds
-# exactly the files an install copies) into _scratch/release/, writes <version> into the staged PuzzlesPeons.toc, and
-# zips the staged PuzzlesPeons folder to $PP_RELEASE_DIR/PuzzlesPeons-<version>.zip (default
+# exactly the files an install copies) into _scratch/release/, writes <version> into the staged PuzzlesPeons.toc, adds
+# the repo's LICENSE (the GPL wants its text in every copy; installs leave it out), and zips the staged PuzzlesPeons folder to $PP_RELEASE_DIR/PuzzlesPeons-<version>.zip (default
 # ~/Coding/_artifacts/puzzles-peons/releases). It prints the zip's size and file count.
 #
 # It never tags, commits or pushes, and never edits the repo's own PuzzlesPeons.toc: the version lives in the staged copy.
@@ -82,6 +82,10 @@ if [ "$(git hash-object "$toc")" != "$toc_before" ]; then
   echo "release.sh: the repo's $name.toc changed during the release; stopping." >&2
   exit 1
 fi
+
+# The license travels with the zip. Only the release adds it: tools/install.sh copies the addon's own files.
+[ -f "$root/LICENSE" ] || { echo "release.sh: no LICENSE at the repo root" >&2; exit 1; }
+cp "$root/LICENSE" "$stage/LICENSE"
 
 mkdir -p "$out_dir"
 staged_count="$(cd "$stage" && find . -type f | wc -l | tr -d ' ')"

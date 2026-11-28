@@ -117,7 +117,7 @@ ns.HelpTopics = {
     key = "credits", title = "Credits",
     blocks = {
       { text = "Puzzles & Peons is a fan-made orb puzzle game that runs inside World of Warcraft, in the style of Puzzle & Dragons." },
-      { text = "Made by the Puzzles & Peons contributors." },
+      { text = "Made by egberticus on Discord (itechify on GitHub)." },
       { text = "Creature models, icons and sounds come from the World of Warcraft client." },
       { text = "Thanks for playing." },
       { action = "finale" },

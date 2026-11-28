@@ -33,7 +33,7 @@ local TITLE_EARNED = "The Emperor has fallen"
 local TITLE_CREDITS = "Puzzles & Peons"
 local STORY = "Thaurissan is beaten and the Dark Iron throne sits empty. Your team has fought its way here from Elwynn Forest."
 local THANKS = "Thanks for playing Puzzles & Peons."
-local CREDITS = "Made by the Puzzles & Peons contributors."
+local CREDITS = "Made by egberticus on Discord (itechify on GitHub)."
 
 local function setColor(tex, c, a)
   tex:SetColorTexture(c[1], c[2], c[3], a or c[4] or 1)

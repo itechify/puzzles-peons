@@ -134,9 +134,9 @@ Known (UI pass):
 - **Release (#124).** `scripts/release.sh <version>` builds the zip and never tags or pushes; a `.pkgmeta` draft; `CHANGELOG.md`; the README as a store page; `## Version: 1.0.0`.
 
 Open (1.0), the user's calls:
-- **The license and the store.** No `LICENSE`, no `X-License` and no store fields in the toc until they are chosen. The README says so.
+- **The store.** CurseForge, later. The license is GPL-3.0 (`LICENSE`, toc `X-License`; `scripts/release.sh` puts it in the zip). Still to add: the toc `X-Curse-Project-ID` once the project exists, and a test package from the `.pkgmeta` draft.
 - **Where reports go.** `/pp report` names no destination yet.
-- **The credits line.** The finale says "Made by the Puzzles & Peons contributors." (`UI/Finale.lua`); the user may want names.
+- **The credits line.** Settled: "Made by egberticus on Discord (itechify on GitHub)." in the finale and the Help credits; toc Author `egberticus (itechify)`.
 - **The real-client pass.** The client has barely been played (#115 and #117 came from it). `docs/CLIENT_CHECKS.md`, "1.0 (#117 to #123)", lists what 1.0 added.
 
 1.0 release candidate, merged untagged (2026-11-27): the .toc already reads 1.0.0. If the real-client pass leads to fixes, bump the version (1.0.1 or 1.0.0 stays only if nothing changes) so `/pp report` and the guildmate notice can tell builds apart. Known: in battle the error notice strip covers the floor and turn line for its 8 seconds.

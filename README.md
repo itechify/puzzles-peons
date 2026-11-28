@@ -126,7 +126,14 @@ the table in `PuzzlesPeonsDB.brokenSave.save` back over `PuzzlesPeonsDB`. Keep a
   a helper's active skill. Closing and reopening the window fixed it. The addon now tries to recover by itself and
   records what happened; if you see it, send `/pp report`.
 
-No license or store listing has been chosen yet, so the repo has no LICENSE file.
+## License
+
+Puzzles & Peons is made by egberticus on Discord (itechify on GitHub) and released under the GNU General Public
+License v3.0 ([`LICENSE`](LICENSE)). You may share and change it, and a changed version you share must stay under the
+same license with its source open.
+
+The license covers the addon's code and its own art (`PuzzlesPeons/Media`). The creature models, icons and sounds it
+shows belong to Blizzard Entertainment and come from the World of Warcraft client; they are not part of this project.
 
 ## For contributors
 

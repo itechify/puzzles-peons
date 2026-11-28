@@ -94,7 +94,7 @@ function checks() {
     qa.advance(1500);
     const t = texts(qa);
     qa.check(finaleShown(qa) && t[0] === 'Puzzles & Peons' && t[1] === '', `the credits page has no ending (${t[0]})`);
-    qa.check(t.includes('Thanks for playing Puzzles & Peons.') && t.includes('Made by the Puzzles & Peons contributors.'), 'it thanks and credits');
+    qa.check(t.includes('Thanks for playing Puzzles & Peons.') && t.includes('Made by egberticus on Discord (itechify on GitHub).'), 'it thanks and credits');
     qa.check(!t.includes('Still out there:'), 'no "Still out there" before the chain is done');
     qa.check(qa.lua1('local t = PuzzlesPeonsDB.profile.tutorial; return t and t.finale') === undefined, 'the finale flag stays unset');
     const cut = finaleCut(qa);
@@ -122,7 +122,7 @@ function checks() {
       qa.check(t.includes('Dungeons cleared=20 / 20'), `20 of 20 dungeons (${t.slice(2, 6).join(', ')})`);
       const goals = qa.lua1(`local n = 0 for _, r in ipairs(${F}.goals) do if r:IsShown() then n = n + 1 end end return n`);
       qa.check(t.includes('Still out there:') && goals >= 1 && goals <= 4, `"Still out there:" with 1 to 4 lines (${goals})`);
-      qa.check(t.includes('Thanks for playing Puzzles & Peons.') && t.includes('Made by the Puzzles & Peons contributors.'), 'thanks and credits');
+      qa.check(t.includes('Thanks for playing Puzzles & Peons.') && t.includes('Made by egberticus on Discord (itechify on GitHub).'), 'thanks and credits');
       qa.check(qa.lua1(`local n = 0 for _, p in ipairs(${F}.portraits) do if p:IsShown() then n = n + 1 end end return n`) === 5, 'the team of five in a row');
       qa.note(t.join(' / '));
       const fits = finaleFits(qa);
