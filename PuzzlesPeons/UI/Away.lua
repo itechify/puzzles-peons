@@ -108,7 +108,7 @@ local function create()
   p.rule = W.Line(p, "gold", 0.6)
   p.rule:SetPoint("TOPLEFT", 14, -50)
   p.rule:SetPoint("TOPRIGHT", -14, -50)
-  -- #120: the release notes (Content/Changelog.lua's top entry) lead the page: "New in 1.0.0:" and up to four lines.
+  -- #120: the release notes (Content/Changelog.lua's top entry) lead the page: "New in 1.0.0:" and up to six lines (UI.Data.RELEASE_NOTES_MAX).
   p.notesTitle = W.Text(p, "normal", nil, "goldBright")
   p.notesTitle:SetPoint("TOPLEFT", 14, -ROWS_TOP)
   p.notes = {}

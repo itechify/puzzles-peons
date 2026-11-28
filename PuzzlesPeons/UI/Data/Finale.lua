@@ -190,9 +190,9 @@ end
 
 ------------------------------------------------------------------------ release notes
 
-D.RELEASE_NOTES_MAX = 4
+D.RELEASE_NOTES_MAX = 6
 
--- The newest release notes (Content/Changelog.lua) for the What's new page: { version, lines (at most four) }, or nil.
+-- The newest release notes (Content/Changelog.lua) for the What's new page: { version, lines (at most D.RELEASE_NOTES_MAX) }, or nil.
 function D.releaseNotes()
   local log = ns.Changelog
   local top = type(log) == "table" and log[1] or nil
