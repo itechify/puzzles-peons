@@ -12413,7 +12413,7 @@ scenario('tournament93text', "RANKING TOURNAMENTS (#93), the longest texts: the 
   qa.esc();
   qa.check(qa.lua1(`return ${HOME}.tournamentPanel:IsShown()`) === true, `Esc closed the confirm only (${qa.lua1('return PP_NS.UI.current')}, ${qa.lua1(`return ${HOME}.tournamentOpen and 1 or 0`)})`);
   qa.lua1(`local T, p = PP_NS.Tournament, PuzzlesPeonsDB.profile
-    for i = 1, T.HIDDEN_MAX do T.hide(p, string.format("Wwwwwwwwwwwwwwwwwwwwwwwwww%02d", i), string.format("Wwwwwwwwwwwwwwwwwwwwwwwwww%02d", i)) end
+    for i = 1, T.HIDDEN_MAX do T.hide(p, string.format("Abcdefghijklmn Opqrstuvwxy%02d", i), string.format("Abcdefghijklmn Opqrstuvwxy%02d", i)) end
     PP_NS.UI.Refresh(); return 1`);
   qa.advance(300);
   if (!qa.lua1(`return ${HOME}.tournamentPanel:IsShown()`)) { qa.clickRegion(`${HOME}.tournamentBanner`, 'the card'); qa.advance(300); }
