@@ -12291,12 +12291,61 @@ scenario('tournament93', "RANKING TOURNAMENTS (#93): the Home card and panel, a 
   qa.reload(cov);
   qa.check(tboard(qa) === before, 'the board survives a /reload');
   qa.open(); toHome(qa);
-  // --- The week's end: four others and us, first place pays the bonus once.
+  // --- 1.0: hide Gromm from the board (right-click, then a confirm that Esc cancels before the panel), his resent score is
+  // dropped, then show him again and Ask again: his score comes back.
+  qa.clickRegion(`${HOME}.tournamentBanner`, 'the tournament card');
+  qa.advance(300);
+  const rowOf = (norm) => qa.lua1(`for i, r in ipairs(${HOME}.tournamentPanel.board.rows) do
+    if r:IsShown() and r.data and r.data.norm == "${norm}" then return i end end return 0`);
+  const gi = rowOf('gromm-stonebreaker');
+  qa.check(gi > 0, `Gromm has a row on the board (${gi})`);
+  const grommRow = `${HOME}.tournamentPanel.board.rows[${gi}]`;
+  qa.check(qa.tipOf(grommRow).includes('Right-click to hide this player'), "Gromm's row says how to hide him");
+  const myRow = rowOf('');
+  qa.check(myRow > 0 && !qa.tipOf(`${HOME}.tournamentPanel.board.rows[${myRow}]`).includes('Right-click'), 'our own row offers no hide');
+  const rightClick = (expr) => { const c = qa.centerOf(expr); qa.w.click(c[0], c[1], 'RightButton'); qa.advance(50); };
+  rightClick(`${HOME}.tournamentPanel.board.rows[${myRow}]`);
+  qa.check(qa.lua1('return PP_NS.Widgets.ConfirmShown()') === false, 'a right-click on our own row asks nothing');
+  rightClick(grommRow);
+  qa.check(qa.lua1('return PP_NS.Widgets.ConfirmShown()') === true && qa.exact('Hide Gromm Stonebreaker?').length === 1, 'a right-click on Gromm asks first');
+  qa.esc();
+  qa.check(qa.lua1('return PP_NS.Widgets.ConfirmShown()') === false && qa.lua1(`return ${HOME}.tournamentPanel:IsShown()`) === true,
+    'Esc closes the confirm only; the panel stays');
+  qa.check(tboard(qa).includes('gromm-stonebreaker'), 'Esc hid nobody');
+  rightClick(grommRow);
+  qa.mustClickText('Hide');
+  qa.advance(300);
+  qa.check(!tboard(qa).includes('gromm-stonebreaker'), `Gromm left the board (${tboard(qa)})`);
+  qa.check(qa.lua1(`local b = ${HOME}.tournamentPanel.board.hidden; return b:IsShown() and b.label:GetText() or ""`) === 'Hidden (1)', 'the board shows Hidden (1)');
+  qa.check(qa.tipOf(`${HOME}.tournamentPanel.board.hidden`).includes('Gromm Stonebreaker'), "Hidden's tooltip names Gromm");
+  const hiddenDrops = () => qa.lua1('return PP_NS.TournamentNet.Status().dropped.hidden or 0');
+  const d0 = hiddenDrops();
+  peer.lua1('PP_NS.TournamentNet.Sync(true) return 1');
+  tickBoth(qa, peer, 30000);
+  qa.check(!tboard(qa).includes('gromm-stonebreaker') && hiddenDrops() > d0, `Gromm's resent score is dropped (${hiddenDrops()} dropped as hidden)`);
+  qa.reload(cov);
+  qa.check(qa.lua1('local h = PuzzlesPeonsDB.profile.tournament.hidden; return h and h["gromm-stonebreaker"] or ""') === 'Gromm Stonebreaker', 'the hidden list survives a /reload');
+  qa.open(); toHome(qa);
+  qa.clickRegion(`${HOME}.tournamentBanner`, 'the tournament card');
+  qa.advance(300);
+  qa.clickRegion(`${HOME}.tournamentPanel.board.hidden`, 'Hidden (1)');
+  qa.check(qa.exact('Show hidden players?').length === 1, 'Hidden asks first');
+  qa.mustClickText('Show them');
+  qa.advance(300);
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.tournament.hidden == nil') === true
+    && qa.lua1(`return ${HOME}.tournamentPanel.board.hidden:IsShown()`) === false, 'nobody is hidden; the Hidden button goes');
+  tickBoth(qa, peer, 61000); // past the request gap (the panel asked when it opened)
+  qa.clickRegion(`${HOME}.tournamentPanel.board.ask`, 'Ask again');
+  tickBoth(qa, peer, 30000);
+  qa.check(tboard(qa).includes('gromm-stonebreaker=1880'), `Ask again brings Gromm's score back (${tboard(qa)})`);
+  qa.clickRegion(`${HOME}.tournamentBanner`, 'the tournament card (close)');
+  qa.advance(300);
+  // --- The week's end: four others and us; first place is shown and pays nothing (1.0).
   qa.lua1('local t = PuzzlesPeonsDB.profile.tournament; t.best = 2400; t.board.extra = { name = "Extra", score = 100, via = "guild" }; return 1');
   const gold = qa.lua1('return PuzzlesPeonsDB.profile.gold');
   qa.w.advanceServerTime(604800); peer.w.advanceServerTime(604800);
   qa.lua1('PP_NS.UI.Refresh(); return 1'); qa.advance(300);
-  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.tournament.last.place') === 1 && qa.lua1('return PuzzlesPeonsDB.profile.gold') === gold + 300, 'the week settles: first of five pays 300 gold');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.tournament.last.place') === 1 && qa.lua1('return PuzzlesPeonsDB.profile.gold') === gold, 'the week settles: first place, no gold paid');
   qa.check(tboard(qa) === '', 'the new week starts with an empty board');
   qa.checkIdle('home idle after the tournament');
   ctx.info.push(`#93: tournament score ${score} in ${r.moves} moves`);
@@ -12353,6 +12402,31 @@ scenario('tournament93text', "RANKING TOURNAMENTS (#93), the longest texts: the 
   if (!qa.lua1(`return ${HOME}.tournamentPanel:IsShown()`)) { qa.clickRegion(`${HOME}.tournamentBanner`, 'the card'); qa.advance(300); }
   const longRow = plain(qa.lua1(`for _, r in ipairs(${HOME}.tournamentPanel.board.rows) do if r:IsShown() and r.data and r.data.score == 2350 then return r.name:GetText() end end`));
   qa.check(longRow.startsWith('Abcdefghijklmn'), `the 28-character name is on the board (${longRow})`);
+  // 1.0: the hide confirm for the 28-character name, and a full hidden list ("Hidden (50)" and its tooltip's cap).
+  const longIdx = qa.lua1(`for i, r in ipairs(${HOME}.tournamentPanel.board.rows) do if r:IsShown() and r.data and r.data.score == 2350 then return i end end return 0`);
+  qa.hoverRegion(`${HOME}.tournamentPanel.board.rows[${longIdx}]`);
+  const lc = qa.centerOf(`${HOME}.tournamentPanel.board.rows[${longIdx}]`);
+  qa.w.click(lc[0], lc[1], 'RightButton');
+  qa.advance(300);
+  const longName = qa.lua1(`return ${HOME}.tournamentPanel.board.rows[${longIdx}].data.name`);
+  qa.check(qa.exact(`Hide ${longName}?`).length === 1, `the hide confirm names the 28-character player (${longName})`);
+  qa.esc();
+  qa.check(qa.lua1(`return ${HOME}.tournamentPanel:IsShown()`) === true, `Esc closed the confirm only (${qa.lua1('return PP_NS.UI.current')}, ${qa.lua1(`return ${HOME}.tournamentOpen and 1 or 0`)})`);
+  qa.lua1(`local T, p = PP_NS.Tournament, PuzzlesPeonsDB.profile
+    for i = 1, T.HIDDEN_MAX do T.hide(p, string.format("Wwwwwwwwwwwwwwwwwwwwwwwwww%02d", i), string.format("Wwwwwwwwwwwwwwwwwwwwwwwwww%02d", i)) end
+    PP_NS.UI.Refresh(); return 1`);
+  qa.advance(300);
+  if (!qa.lua1(`return ${HOME}.tournamentPanel:IsShown()`)) { qa.clickRegion(`${HOME}.tournamentBanner`, 'the card'); qa.advance(300); }
+  qa.check(qa.lua1(`return ${HOME}.tournamentPanel.board.hidden.label:GetText()`) === 'Hidden (50)', `Hidden (50) (${qa.lua1(`return ${HOME}.tournamentPanel.board.hidden.label:GetText()`)}, ${qa.lua1('local _, n = PP_NS.Tournament.hiddenNames(PuzzlesPeonsDB.profile); return n')}, ${qa.lua1(`return ${HOME}.tournamentPanel:IsShown()`)})`);
+  const htip = qa.tipOf(`${HOME}.tournamentPanel.board.hidden`);
+  qa.check(htip.includes('and 40 more') && htip.includes('Click to show them again.'), 'the Hidden tooltip lists ten and counts the rest');
+  qa.clickRegion(`${HOME}.tournamentPanel.board.hidden`, 'Hidden (50)');
+  qa.advance(300);
+  qa.check(qa.exact('Show hidden players?').length === 1, 'the show confirm for fifty players');
+  qa.esc();
+  qa.lua1('PP_NS.Tournament.unhideAll(PuzzlesPeonsDB.profile); PP_NS.UI.Refresh(); return 1');
+  qa.advance(300);
+  if (!qa.lua1(`return ${HOME}.tournamentPanel:IsShown()`)) { qa.clickRegion(`${HOME}.tournamentBanner`, 'the card'); qa.advance(300); }
   const win = (setup) => {
     qa.lua1(`local ns = PP_NS; assert(ns.Game.startRun(PuzzlesPeonsDB, "tournament", 9301, { now = ns.UI.Data.clock() })); ns.UI.Show("battle"); return 1`);
     qa.advance(1500);

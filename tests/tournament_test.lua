@@ -1,7 +1,7 @@
 local T, ns = ...
 -- #93: Ranking Tournaments. The week number and the weekly dungeon, the team rule, the score and grades, the grade
 -- prizes inside the weekly Candle cap, a fake guild and friends sending scores over the wire, the board and the week's
--- end with its first-place bonus, and a run that crosses the reset.
+-- end with the player's place (1.0: it pays nothing), hidden players, and a run that crosses the reset.
 local Game, Board, Tour, Economy = ns.Game, ns.Board, ns.Tournament, ns.Economy
 
 local TUTORIAL_BOARD = ns.Dungeons.elwynn.tutorial.board
@@ -271,7 +271,7 @@ T.test("a tie for first counts as first", function()
   local mine = db.profile.tournament.best
   for i, s in ipairs({ mine, 1000, 1100, 1200 }) do Tour.hear(db.profile, week, "peer" .. i, "Peer " .. i, s, nil, "guild", NOW) end
   local evs = Tour.settle(db, NOW + WEEK)
-  T.eq({ evs[1].place, evs[1].of, evs[1].bonus }, { 1, 5, true })
+  T.eq({ evs[1].place, evs[1].of }, { 1, 5 })
 end)
 
 -- Plays the floor `n` of a week: wins the floors before it, then lets its enemies act through their whole pattern, past
@@ -456,7 +456,7 @@ end)
 
 ------------------------------------------------------------------------ the week's end
 
-T.test("the week's end: first of five or more pays the bonus once; four entries or second place pay nothing", function()
+T.test("the week's end: the place is kept and nothing is paid for it (1.0)", function()
   local function board(db, scores, week)
     for i, s in ipairs(scores) do Tour.hear(db.profile, week, "peer" .. i, "Peer " .. i, s, nil, "guild", NOW) end
   end
@@ -469,17 +469,19 @@ T.test("the week's end: first of five or more pays the bonus once; four entries 
   local gold, comm = db.profile.gold, db.profile.commendations
   local evs = Tour.settle(db, NOW + WEEK)
   T.eq(evs[1].type, "tournamentSettled")
-  T.eq({ evs[1].place, evs[1].of, evs[1].bonus }, { 1, 5, true })
-  T.eq(db.profile.gold, gold + ns.TournamentTop.gold)
-  T.eq(db.profile.commendations, comm + ns.TournamentTop.commendations)
+  T.eq({ evs[1].place, evs[1].of, evs[1].bonus, evs[1].gold }, { 1, 5, nil, nil })
+  T.eq(db.profile.gold, gold, "first place pays no gold")
+  T.eq(db.profile.commendations, comm, "nor Commendations")
+  T.eq(ns.TournamentTop, nil, "the bonus table is gone")
+  T.eq(db.profile.tournament.last.bonus, nil)
   T.eq(db.profile.tournament.week, week + 1)
   T.eq(db.profile.tournament.board, {})
   T.eq(db.profile.tournament.last.place, 1)
   T.eq(db.profile.tournament.champion, 1, "the title count stays")
-  -- Settling again pays nothing.
+  -- Settling again changes nothing.
   T.eq(#Tour.settle(db, NOW + WEEK + 60), 0)
-  T.eq(db.profile.gold, gold + ns.TournamentTop.gold)
-  -- Four entries: no bonus.
+  T.eq(db.profile.gold, gold)
+  -- Four entries.
   local db2 = newDb()
   Tour.record(db2, fakeRun(week), best, NOW)
   board(db2, { 1500, 1600, 1700 }, week)
@@ -523,8 +525,71 @@ T.test("repair: bad fields dropped, the board re-validated and capped, an old sa
   T.eq(t.champion, 5)
   T.eq(t.board, { ["gromm-stonebreaker"] = { name = "Gromm", score = 1900, via = "friend" } })
   T.eq(t.last.place, 1)
+  T.eq({ t.last.bonus, t.last.gold }, { true, 300 }, "a week paid before 1.0 keeps its line")
+  T.eq(t.hidden, nil, "a save without hidden players has none")
   T.eq(Tour.repair({ best = 10 }), nil, "no week, nothing kept")
   T.eq(Tour.repair("x"), nil)
   local db = ns.Save.migrate(ns.Util.deepCopy(newDb()))
   T.eq(db.profile.tournament, nil)
+end)
+
+------------------------------------------------------------------------ hidden players (1.0)
+
+T.test("hide: the entry goes, the place and count follow, later scores are dropped, yourself cannot be hidden", function()
+  local db = newDb()
+  local week = Tour.week(nil, NOW).id
+  Tour.record(db, fakeRun(week), { turns = 4, bestCombo = 5, totalDamage = 20000, hp = 90, maxHp = 100 }, NOW)
+  local mine = db.profile.tournament.best
+  Tour.hear(db.profile, week, "cheat-realm", "Cheat", Tour.MAX_SCORE, nil, "guild", NOW)
+  Tour.hear(db.profile, week, "ann-realm", "Ann", mine - 1, nil, "guild", NOW)
+  local _, place, of = Tour.standings(db.profile, "Me")
+  T.eq({ place, of }, { 2, 3 })
+  T.eq({ Game.hideTournamentPlayer(db, "cheat-realm", "Cheat") }, { true })
+  T.eq(db.profile.tournament.board["cheat-realm"], nil)
+  _, place, of = Tour.standings(db.profile, "Me")
+  T.eq({ place, of }, { 1, 2 })
+  T.eq({ Tour.hear(db.profile, week, "cheat-realm", "Cheat", Tour.MAX_SCORE, nil, "guild", NOW + 5) }, { false, "hidden" })
+  T.eq({ Tour.hear(db.profile, week, "Cheat-Realm", "Cheat", Tour.MAX_SCORE, nil, "guild", NOW + 6) }, { false, "hidden" },
+    "the key is normalized")
+  T.eq({ Tour.hiddenNames(db.profile) }, { { "Cheat" }, 1 })
+  -- Hiding twice keeps one name; the player's own row ("") and nonsense are refused.
+  T.eq(Tour.hide(db.profile, "cheat-realm", "Other"), true)
+  T.eq({ Tour.hiddenNames(db.profile) }, { { "Cheat" }, 1 })
+  T.eq({ Tour.hide(db.profile, "", "Me") }, { false, "badSender" })
+  T.eq({ Tour.hide(db.profile, nil) }, { false, "badSender" })
+  T.eq(db.profile.tournament.best, mine, "own score untouched")
+end)
+
+T.test("hide: the list survives the week's end and is capped; showing them again lets scores back in", function()
+  local db = newDb()
+  local week = Tour.week(nil, NOW).id
+  Tour.settle(db, NOW)
+  for i = 1, Tour.HIDDEN_MAX do T.eq(Tour.hide(db.profile, "p" .. i, "P" .. i), true) end
+  T.eq({ Tour.hide(db.profile, "one-more", "One") }, { false, "full" })
+  Tour.settle(db, NOW + WEEK)
+  T.eq(db.profile.tournament.week, week + 1)
+  local _, n = Tour.hiddenNames(db.profile)
+  T.eq(n, Tour.HIDDEN_MAX, "still hidden next week")
+  T.eq({ Tour.hear(db.profile, week + 1, "p1", "P1", 100, nil, "guild", NOW + WEEK) }, { false, "hidden" })
+  T.eq(Game.showTournamentPlayers(db), Tour.HIDDEN_MAX)
+  T.eq(db.profile.tournament.hidden, nil)
+  T.eq(Tour.hear(db.profile, week + 1, "p1", "P1", 100, nil, "guild", NOW + WEEK), true)
+  T.eq(Game.showTournamentPlayers(db), 0)
+end)
+
+T.test("repair: the hidden list is cleaned, capped, kept across a draw change, and drops hidden names from the board", function()
+  local hidden = { ["bad key"] = "x", [3] = "y", ["Upper"] = "z", gromm = "|cffff0000Gromm|r", bob = 42 }
+  for i = 1, Tour.HIDDEN_MAX + 5 do hidden["n" .. string.format("%03d", i)] = "N" .. i end
+  local t = Tour.repair({ week = 2975, draw = Tour.DRAW, board = { gromm = { name = "Gromm", score = 1500 },
+    ann = { name = "Ann", score = 1400 } }, hidden = hidden })
+  local count = 0
+  for k in pairs(t.hidden) do count = count + 1; T.ok(k == k:lower() and not k:find(" "), "clean key " .. tostring(k)) end
+  T.eq(count, Tour.HIDDEN_MAX)
+  T.eq(t.hidden.gromm, "Gromm", "colour codes stripped")
+  T.eq(t.hidden.bob, "bob", "a name that is not text falls back to the key")
+  T.eq(t.board.gromm, nil, "a hidden name leaves the board")
+  T.eq(t.board.ann.score, 1400)
+  -- A save from the older draw loses its board but keeps the hidden list.
+  local old = Tour.repair({ week = 2975, draw = 1, board = { ann = { name = "Ann", score = 1400 } }, hidden = { gromm = "Gromm" } })
+  T.eq(old.hidden, { gromm = "Gromm" })
 end)

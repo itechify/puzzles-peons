@@ -31,18 +31,23 @@ local ADDON, ns = ...
 -- gives the week's champion title (profile.tournament.champion counts the weeks).
 --
 -- The board. Scores heard over the addon channels (UI/TournamentNet.lua) are filed with Tournament.hear: the week must be
--- the receiver's, the score a whole number from 0 to MAX_SCORE, and the board keeps at most BOARD_MAX names (a lower
--- score than the lowest kept is not filed once it is full). The grade is never read from the wire. The board is saved,
--- so it survives a /reload and a relog, and it is cleared when the week rolls over.
+-- the receiver's, the score a whole number from 0 to MAX_SCORE, the sender not one the player hid, and the board keeps at
+-- most BOARD_MAX names (a lower score than the lowest kept is not filed once it is full). The grade is never read from the
+-- wire. The board is saved, so it survives a /reload and a relog, and it is cleared when the week rolls over.
+--
+-- Hidden players. Any score on the wire can be forged (a one-line /script sends one), so the board is bragging rights
+-- only: nothing is paid for a place on it. The player can hide a sender (Tournament.hide): their entry goes and their
+-- scores are dropped from then on, every week, until shown again (Tournament.unhideAll). The list outlives the week and
+-- the draw, and holds at most HIDDEN_MAX names.
 --
 -- The week's end (Tournament.settle). The first call in a new week closes the old one: the player's place on the old
--- board (one plus the number of scores above theirs), and, with at least ns.TournamentTop.minEntries scores on it (theirs
--- included) and first place (a tie counts), the top bonus in gold and Commendations, never Candles. Once per week: the
--- settled week is profile.tournament.last.
+-- board (one plus the number of scores above theirs), shown on the panel. Nothing is paid for it (1.0: the first-place
+-- bonus went, since another player's forged score could take it). A save from before keeps its paid week's line (last.bonus,
+-- gold, commendations). Once per week: the settled week is profile.tournament.last.
 --
 -- profile.tournament = { week, draw, best, parts, turns, grade, wins, claimed = { [grade] = true }, candled = { [grade] = true },
---   titled, champion, board = { [norm] = { name, score, champ, at, via } }, last = { week, score, grade, place, of, bonus,
---   gold, commendations } }
+--   titled, champion, board = { [norm] = { name, score, champ, at, via } }, hidden = { [norm] = name },
+--   last = { week, score, grade, place, of, bonus, gold, commendations } }
 
 local Tournament = {}
 ns.Tournament = Tournament
@@ -58,6 +63,7 @@ Tournament.FLOORS = 5
 Tournament.BOARD_MAX = 50
 Tournament.NAME_MAX = 28
 Tournament.CHAMP_MAX = 999
+Tournament.HIDDEN_MAX = 50 -- players hidden from the board
 Tournament.CANDLE_LIFE = 8 * 86400 -- a grade's Candle key outlives its week
 
 -- The highest score the Proving Grounds' formula can give.
@@ -368,7 +374,7 @@ end
 
 local function fresh(week, keep)
   return { week = week, draw = Tournament.DRAW, claimed = {}, candled = {}, board = {}, wins = 0,
-    champion = keep and keep.champion or nil, last = keep and keep.last or nil }
+    champion = keep and keep.champion or nil, last = keep and keep.last or nil, hidden = keep and keep.hidden or nil }
 end
 
 -- profile.tournament, made for this week when absent.
@@ -393,8 +399,8 @@ function Tournament.place(board, score)
 end
 
 -- Closes the saved week when the clock is in a later one, and opens the current one. Returns the events
--- ({ type = "tournamentSettled", week, place, of, bonus, gold, commendations }) or {}. A clock in an earlier week than
--- the saved one changes nothing (the saved week stays until the clock passes it).
+-- ({ type = "tournamentSettled", week, place, of }) or {}. A clock in an earlier week than the saved one changes nothing
+-- (the saved week stays until the clock passes it). The hidden list carries over.
 function Tournament.settleTo(p, week)
   local events = {}
   if type(p) ~= "table" or not whole(week) then return events end
@@ -408,19 +414,10 @@ function Tournament.settleTo(p, week)
   local last = nil
   if saved and (t.best or next(t.board or {})) then
     local place, of = Tournament.place(t.board, t.best)
-    local top = ns.TournamentTop or {}
-    local bonus = place == 1 and of >= (top.minEntries or 5)
-    last = { week = saved, score = t.best, grade = t.grade, place = place, of = of, bonus = bonus or nil }
-    if bonus then
-      last.gold = floor(tonumber(top.gold) or 0)
-      last.commendations = floor(tonumber(top.commendations) or 0)
-      p.gold = (tonumber(p.gold) or 0) + last.gold
-      p.commendations = (tonumber(p.commendations) or 0) + last.commendations
-    end
-    events[1] = { type = "tournamentSettled", week = saved, place = place, of = of, bonus = last.bonus,
-      gold = last.gold, commendations = last.commendations }
+    last = { week = saved, score = t.best, grade = t.grade, place = place, of = of }
+    events[1] = { type = "tournamentSettled", week = saved, place = place, of = of }
   end
-  p.tournament = fresh(week, { champion = t.champion, last = last or t.last })
+  p.tournament = fresh(week, { champion = t.champion, last = last or t.last, hidden = t.hidden })
   return events
 end
 
@@ -532,12 +529,14 @@ end
 
 -- Files a heard score on the saved board. norm: the sender's key (Helpers.normName); name: display text; week: the
 -- receiver's current week (the caller checked the message's week against it). Returns true, or false and a reason
--- ("badSender", "badScore", "notThisWeek", "full", "notBetter").
+-- ("badSender", "hidden", "badScore", "notThisWeek", "full", "notBetter").
 -- via: "guild" | "friend". champ: the sender's champion weeks (display only, capped).
 function Tournament.hear(p, week, norm, name, score, champ, via, now)
   if type(p) ~= "table" then return false, "noProfile" end
   norm = normName(norm)
-  if not norm then return false, "badSender" end
+  if not norm or norm == "" then return false, "badSender" end
+  local tp = p.tournament
+  if type(tp) == "table" and type(tp.hidden) == "table" and tp.hidden[norm] ~= nil then return false, "hidden" end
   score = whole(score)
   if not score or score < 0 or score > Tournament.MAX_SCORE then return false, "badScore" end
   local t = rec(p, week)
@@ -568,6 +567,46 @@ function Tournament.hear(p, week, norm, name, score, champ, via, now)
   entry.at = whole(now)
   entry.via = via == "friend" and "friend" or "guild"
   return true
+end
+
+-- Hides a player from the board: their entry goes now and their scores are dropped from now on (Tournament.hear).
+-- norm: the board's key. Returns true, or false and a reason ("badSender": empty or not a name; "full": HIDDEN_MAX).
+-- The player's own row has the key "" and cannot be hidden.
+function Tournament.hide(p, norm, name)
+  if type(p) ~= "table" or type(p.tournament) ~= "table" then return false, "noProfile" end
+  norm = normName(norm)
+  if not norm or norm == "" then return false, "badSender" end
+  local t = p.tournament
+  if type(t.hidden) ~= "table" then t.hidden = {} end
+  if t.hidden[norm] == nil then
+    local n = 0
+    for _ in pairs(t.hidden) do n = n + 1 end
+    if n >= Tournament.HIDDEN_MAX then return false, "full" end
+    local e = type(t.board) == "table" and t.board[norm] or nil
+    t.hidden[norm] = cleanName(name) or (e and e.name) or norm
+  end
+  if type(t.board) == "table" then t.board[norm] = nil end
+  return true
+end
+
+-- Shows every hidden player again. Their scores come back the next time they send one. Returns how many were hidden.
+function Tournament.unhideAll(p)
+  local t = type(p) == "table" and p.tournament or nil
+  if type(t) ~= "table" or type(t.hidden) ~= "table" then return 0 end
+  local n = 0
+  for _ in pairs(t.hidden) do n = n + 1 end
+  t.hidden = nil
+  return n
+end
+
+-- The hidden players' display names, sorted; and the count.
+function Tournament.hiddenNames(p)
+  local t = type(p) == "table" and p.tournament or nil
+  local out = {}
+  if type(t) ~= "table" or type(t.hidden) ~= "table" then return out, 0 end
+  for norm, name in pairs(t.hidden) do out[#out + 1] = type(name) == "string" and name or norm end
+  table.sort(out, function(a, b) return a:lower() < b:lower() end)
+  return out, #out
 end
 
 -- The board for display, best first: { { norm, name, score, grade, champ, via, me } }, with the player's own row
@@ -711,11 +750,25 @@ function Tournament.repair(t)
   out.titled = t.titled == true or nil
   local champ = whole(t.champion)
   out.champion = (champ and champ > 0) and math.min(Tournament.CHAMP_MAX, champ) or nil
+  if type(t.hidden) == "table" then
+    local keys = {}
+    for norm in pairs(t.hidden) do
+      local key = type(norm) == "string" and normName(norm) or nil
+      if key and key ~= "" and key == norm then keys[#keys + 1] = key end
+    end
+    table.sort(keys)
+    for i = 1, math.min(#keys, Tournament.HIDDEN_MAX) do
+      local k = keys[i]
+      out.hidden = out.hidden or {}
+      out.hidden[k] = cleanName(t.hidden[k]) or k
+    end
+  end
   local entries = {}
   for norm, e in pairs((same and type(t.board) == "table") and t.board or {}) do
     local key = type(norm) == "string" and normName(norm) or nil
     local score = type(e) == "table" and whole(e.score) or nil
-    if key and key == norm and score and score >= 0 and score <= Tournament.MAX_SCORE then
+    if key and key == norm and score and score >= 0 and score <= Tournament.MAX_SCORE
+      and not (out.hidden and out.hidden[key]) then
       local c = whole(e.champ)
       entries[#entries + 1] = { norm = key, name = cleanName(e.name) or key, score = score,
         champ = (c and c > 0) and math.min(Tournament.CHAMP_MAX, c) or nil, at = whole(e.at),
@@ -748,4 +801,14 @@ end
 function ns.Game.settleTournament(db, clock)
   local _, w = Tournament.settle(db, clock)
   return w
+end
+
+-- Hides a player from the board (Tournament.hide). Returns true, or false and a reason.
+function ns.Game.hideTournamentPlayer(db, norm, name)
+  return Tournament.hide(type(db) == "table" and db.profile or nil, norm, name)
+end
+
+-- Shows every hidden player again (Tournament.unhideAll). Returns how many were hidden.
+function ns.Game.showTournamentPlayers(db)
+  return Tournament.unhideAll(type(db) == "table" and db.profile or nil)
 end

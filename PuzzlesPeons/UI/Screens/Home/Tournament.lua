@@ -20,6 +20,7 @@ local ICON = 24
 HU.TOURNAMENT_NARROW = 44       -- beside both other banners the card is an icon tile (its tooltip says the rest)
 local BOARD_ROWS = 6
 local BOARD_ROW_H = 17
+local HIDDEN_TIP_NAMES = 10 -- names in the Hidden button's tooltip
 local ROW_W = INNER - G * 2
 local CHIP_GAP = 4
 local CHIP_W = math.floor((ROW_W - CHIP_GAP * 3) / 4)
@@ -253,6 +254,7 @@ local function rowTip(row)
   if (r.champ or 0) > 0 then
     lines[#lines + 1] = { "Tournament Champion " .. fmtInt(r.champ) .. (r.champ == 1 and " week." or " weeks."), "goldBright" }
   end
+  if not r.me then lines[#lines + 1] = { "Right-click to hide this player from your board.", "dim" } end
   return D.ordinal(row.at) .. ": " .. r.name, lines
 end
 
@@ -285,6 +287,13 @@ local function createBoardRow(box)
   row.score:SetJustifyH("RIGHT")
   row:EnableMouse(true)
   W.Tooltip.Attach(row, function(self) return rowTip(self) end)
+  -- 1.0: right-click hides another player (a forged or unwanted score). The screen asks first.
+  row:SetScript("OnMouseUp", function(self, button)
+    local screen = box.screen
+    if button == "RightButton" and self.data and not self.data.me and screen and screen.AskHideTournamentPlayer then
+      screen:AskHideTournamentPlayer(self.data)
+    end
+  end)
   return row
 end
 
@@ -397,6 +406,7 @@ local function createPanel(screen)
   box:SetPoint("TOPLEFT", G, BOARD_Y)
   box:SetSize(ROW_W, LIST_H + BOARD_Y - G + 2)
   p.board = box
+  box.screen = screen
   box.title = W.Text(box, "small", nil, "gold")
   box.title:SetPoint("TOPLEFT", 8, -5)
   box.title:SetJustifyH("LEFT")
@@ -413,6 +423,13 @@ local function createPanel(screen)
     end,
   })
   box.ask:SetPoint("TOPRIGHT", -4, -3)
+  -- 1.0: the players hidden from the board, shown only when there are any. Its tooltip names them.
+  box.hidden = W.Button(box, {
+    text = "Hidden", width = 76, height = 16, font = "small",
+    onClick = function() screen:AskShowTournamentPlayers() end,
+  })
+  box.hidden:SetPoint("RIGHT", box.ask, "LEFT", -4, 0)
+  box.hidden:Hide()
   box.empty = W.TextBlock(box, "small", ROW_W - 16, nil, "dim")
   box.empty:SetPoint("TOPLEFT", 8, -26)
   box.rows = {}
@@ -536,6 +553,19 @@ local function refreshPanel(screen, info)
   local box = p.board
   local count = #(info.rows or {})
   box.title:SetText("Your board" .. (count > 0 and (" (" .. fmtInt(count) .. ")") or ""))
+  local nHidden = info.hiddenCount or 0
+  if nHidden > 0 then
+    box.hidden:SetLabel("Hidden (" .. fmtInt(nHidden) .. ")")
+    local names = info.hidden or {}
+    local body = {}
+    for i = 1, math.min(#names, HIDDEN_TIP_NAMES) do body[#body + 1] = { names[i], "text" } end
+    if #names > HIDDEN_TIP_NAMES then body[#body + 1] = { "and " .. fmtInt(#names - HIDDEN_TIP_NAMES) .. " more", "dim" } end
+    body[#body + 1] = { "Click to show them again.", "dim" }
+    box.hidden:SetTip("Hidden players", body)
+    box.hidden:Show()
+  else
+    box.hidden:Hide()
+  end
   local list = boardRows(info, fitRows)
   for i, row in ipairs(box.rows) do
     local item = list[i]
@@ -624,6 +654,38 @@ function HU.addTournamentMethods(f)
     local net = ns.TournamentNet
     if net and net.Request then pcall(net.Request) end
     self:Refresh()
+  end
+
+  -- 1.0: hide a player from the board, after a confirm.
+  function f:AskHideTournamentPlayer(r)
+    if not (r and r.norm and r.norm ~= "") then return end
+    W.Confirm({
+      title = "Hide " .. (r.name or r.norm) .. "?",
+      text = "Their scores leave your board, this week and in later weeks. To show them again, click Hidden at the top of the board.",
+      acceptText = "Hide",
+      onAccept = function()
+        local ok = UI.Data.tournamentHide(r.norm, r.name)
+        if ok then self.message:Say((r.name or r.norm) .. " is hidden from your board.", "good") end
+        self:Refresh()
+      end,
+    })
+  end
+
+  -- 1.0: show every hidden player again, after a confirm.
+  function f:AskShowTournamentPlayers()
+    local info = self:TournamentInfo()
+    local n = info and info.hiddenCount or 0
+    if n < 1 then return end
+    W.Confirm({
+      title = "Show hidden players?",
+      text = "Show the " .. (n == 1 and "player" or (fmtInt(n) .. " players")) .. " you hid? Their scores come back when they next send one, or when you click Ask again.",
+      acceptText = "Show them",
+      onAccept = function()
+        UI.Data.tournamentShowHidden()
+        self.message:Say("Hidden players come back when they next send a score.", "good")
+        self:Refresh()
+      end,
+    })
   end
 
   -- quiet: from a refresh (the caller repaints).

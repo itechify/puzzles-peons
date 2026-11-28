@@ -83,7 +83,7 @@ ns.HelpTopics = {
       { head = "Bounty Board", gate = "bounties", text = "Every week brings {bountyCount} wanted posters, each with a reward. Find them under Bounties." },
       { head = "Feats", gate = "feats", text = "Goals for the long run, each with a reward. They are under Bounties too." },
       { head = "The Proving Grounds", gate = "proving", text = "Every win here is scored. A new best score pays a Candle, once a week." },
-      { head = "Ranking Tournament", gate = "tournament", text = "A scored dungeon that changes each week, with prizes by grade." },
+      { head = "Ranking Tournament", gate = "tournament", text = "A scored dungeon that changes each week, with prizes by grade. Your place on the board pays nothing. Right-click a name on the board to hide that player." },
       { head = "Innkeeper's Ledger", gate = "ledger", text = "A gift for each day you stop by." },
     },
   },

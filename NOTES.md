@@ -136,6 +136,7 @@ Known (UI pass):
 Open (1.0), the user's calls:
 - **The store.** CurseForge, later. The license is GPL-3.0 (`LICENSE`, toc `X-License`; `scripts/release.sh` puts it in the zip). Still to add: the toc `X-Curse-Project-ID` once the project exists, and a test package from the `.pkgmeta` draft.
 - **Where reports go.** `/pp report` names no destination yet.
+- **Cheating (1.0).** Tournament scores are only range-checked, and anyone can send one with `/script`. The first-place bonus is gone and players can hide names from their board. Later, if it matters: flag scores near the maximum, or verify a score by replaying its seed, team and moves (needs a move log, chunked messages and a replay budget; it would not catch a solver or a capped edited team).
 - **The credits line.** Settled: "Made by egberticus on Discord (itechify on GitHub)." in the finale and the Help credits; toc Author `egberticus (itechify)`.
 - **The real-client pass.** The client has barely been played (#115 and #117 came from it). `docs/CLIENT_CHECKS.md`, "1.0 (#117 to #123)", lists what 1.0 added.
 

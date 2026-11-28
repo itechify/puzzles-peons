@@ -1254,3 +1254,9 @@ Esc and the key binding (#123). New API use: `HookScript` (each panel's OnShow a
 - [ ] The key opens and closes the window, also in combat.
 - [ ] Die or zone with a panel up: the top panel closes and the window stays open.
 - [ ] The "?" with the finale or the report up closes it and shows Help on top.
+
+The tournament board (1.0: no first-place bonus, hidden players). Needs two characters in one guild with the addon.
+- [ ] Right-click a guildmate's row: "Hide <name>?" asks first, Esc cancels it and leaves the panel open, and Hide takes the row off. A left-click does nothing.
+- [ ] Hidden (1) appears left of Ask again, its tooltip names the player, and the guildmate's next score (their /reload) does not come back.
+- [ ] Hidden, then Show them, then Ask again (a minute after opening the panel): the guildmate's score returns.
+- [ ] The week's end shows "Last week: 1st of N." and pays nothing.
