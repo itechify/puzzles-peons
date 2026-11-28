@@ -1213,3 +1213,43 @@ Emulator only. #108 to #112 add no WoW API names. The #115 watchdog adds `GLOBAL
 - [ ] **Supply counts.** The number shows on each battle supply icon and drops by one when a supply is used.
 - [ ] **Toasts behind pages.** A toast queued while the away page or the Ledger is open plays after it closes.
 - [ ] **Candles on Results.** A first clear's Results lists its Candles, and no Candle toast repeats them.
+
+## 1.0 (#117 to #123)
+
+1.0 adds new files (`Bindings.xml`, the Help, Finale and Report files) and changes the .toc: restart the client fully before these checks.
+
+Creature tooltips (#117). They use `GameTooltip:AddDoubleLine`, which the addon had not used before.
+- [ ] The right column sits beside a long left text, and wrapped lines break cleanly.
+- [ ] The blank lines between sections give even spacing.
+- [ ] The asterisk stars show in the header font.
+- [ ] Near a screen edge the tooltip docks left or right as it should (`TIP_ROOM` 320 now docks wide tooltips left).
+
+How to play (#119).
+- [ ] The attribute chart's arrows point the right way.
+- [ ] The topics scroll with the mouse wheel.
+- [ ] Play the tutorial floor again opens the guided floor.
+- [ ] The starter screen's How to play link opens Help, and Back returns to the squads.
+
+The ending (#120).
+- [ ] Clear Blackrock Depths: Continue opens the finale, the 3D models fade in with the page, the gate-and-brazier crop and the warm tint look right, and Keep playing leads on to the away page or the Ledger.
+- [ ] Close the window with the finale up and reopen it: the finale is still there.
+- [ ] The finale's "new forms you can evolve" line shows the first evolvable creature's icon (the emulator lacks that art).
+- [ ] What's new leads with "New in 1.0.0:" and six lines, each on one line, at UI scale 1.0 and 0.64.
+
+Problem reports (#121).
+- [ ] `/pp report`: Ctrl+A and Ctrl+C copy the text.
+- [ ] The box is as tall as its text (`GetStringHeight` on a hidden FontString), since the client does not resize a multi-line EditBox.
+- [ ] The mouse wheel over the box scrolls it, and a second click on selected text drops the selection.
+- [ ] Closing the report from inside its own `OnHide` (`Hide()` there) causes no error.
+- [ ] The error notice strip shows after a caught error and takes no clicks.
+
+Versions (#122). Needs two clients on different toc versions in one guild.
+- [ ] The older client prints "A guildmate runs a newer Puzzles & Peons (X). Update to see their helpers and scores." once a session, and still lists the newer one's helper and score.
+
+Esc and the key binding (#123).
+- [ ] Esc with one panel up, and with two (Release, then its Confirm), in and out of combat with Stay open: each Esc closes one layer.
+- [ ] No "action blocked" message after Esc in combat.
+- [ ] Alt+Z with a panel up closes nothing.
+- [ ] `Bindings.xml` loads: Key Bindings shows a Puzzles & Peons section with "Open or close the window".
+- [ ] The key opens and closes the window, also in combat.
+- [ ] Die or zone with a panel up: the top panel closes and the window stays open.

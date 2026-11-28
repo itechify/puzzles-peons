@@ -122,11 +122,28 @@ Known (UI pass):
 - **The first Home** keeps about 130 px of empty space above the nav bar. #109 moved it there from the middle.
 - **The three old screenshot sets** (`shots_wave8`, `shots_review`, `shots_candles`) pass again (#124). `scripts/release.sh <version>` builds the release zip; `.pkgmeta` is a draft not yet run through the real packager.
 - **Not done (F3, "fold the Dungeons section on a finished save"):** the late-game QA bot plays the chain cards from that list.
+
+1.0 (#117 to #124, 2026-11-27), the release, from the 1.0 audit (`docs/research/critiques/2026-11-27-release-audit.md`):
+- **Creature tooltips (#117).** One builder for every creature tooltip, in sections with a blank line between them: the name and stars, colour, family and level, the stats with coloured labels, then each skill with its cooldown or status right-aligned.
+- **Move time (#118).** 6 s for everyone, and the setting is gone (Decisions).
+- **How to play (#119).** A Help screen with nine topics whose numbers come from the core, the "?" in the title bar, `/pp guide`, and a replay of the tutorial floor.
+- **The ending (#120).** A finale once per save after Blackrock Depths, and the release notes on top of the What's new page (`Content/Changelog.lua`, six lines).
+- **Problems (#121).** `/pp report`, an error notice strip, and a save that will not load is kept: Copy the error, or Start a new game with the old data in `db.brokenSave`.
+- **The wire (#122).** Helper and score records carry the version; a newer guildmate's or friend's build gets one chat line a session. `tools/qa/sv_size.lua` measures the save.
+- **Esc (#123).** Esc closes the top panel first (the `PuzzlesPeonsOverlayCatcher`), a key binding opens and closes the window, and Settings has How to play, Report a problem and What's new rows.
+- **Release (#124).** `scripts/release.sh <version>` builds the zip and never tags or pushes; a `.pkgmeta` draft; `CHANGELOG.md`; the README as a store page; `## Version: 1.0.0`.
+
+Open (1.0), the user's calls:
+- **The license and the store.** No `LICENSE`, no `X-License` and no store fields in the toc until they are chosen. The README says so.
+- **Where reports go.** `/pp report` names no destination yet.
+- **The credits line.** The finale says "Made by the Puzzles & Peons contributors." (`UI/Finale.lua`); the user may want names.
+- **The real-client pass.** The client has barely been played (#115 and #117 came from it). `docs/CLIENT_CHECKS.md`, "1.0 (#117 to #123)", lists what 1.0 added.
+
 #55 (2026-11-22): the Candle draw is Gizzik's Prize-o-Matic, a crank machine with a capsule show (art by `tools/art/make_prize.py`). Its five new
 sounds have not been heard; see `docs/CLIENT_CHECKS.md`.
 
-Measured on this tree (the UI pass): `bash scripts/test.sh` passes 1037 Lua tests; `node --test tools/emulator/test/` passes 32; `tools/qa/scenarios.mjs` holds 136
-scenarios (`grep -c "^scenario(" tools/qa/scenarios.mjs`); `tools/qa/shots_all.sh` runs 54 sets (the later waves' sets run alone). Recount these when you change them; do not trust this paragraph.
+Measured on this tree (1.0, 2026-11-27): `bash scripts/test.sh` passes 1055 Lua tests; `node --test tools/emulator/test/` passes 32; `tools/qa/scenarios.mjs` holds 140
+scenarios (`grep -c "^scenario(" tools/qa/scenarios.mjs`); `tools/qa/shots_all.sh` runs 55 sets (the later waves' sets run alone). Recount these when you change them; do not trust this paragraph.
 The integrated review of the wave is `docs/research/critiques/2026-11-21-pad-parity-integration.md` (its fixes are #52).
 
 ## How to verify
@@ -190,6 +207,9 @@ Not done from the audit: a filter for the contract picker, Heroic results' "x1.5
 - **Hit numbers and callouts** have separate lanes over each enemy; when they cannot both fit, the callout wins and the hit numbers under it fade.
 - **Move time:** 2026-11-27 (designer): move time is 6 s for everyone; the setting is gone (#118). Team effects still add or remove time.
   `Save`'s repair drops an old `settings.moveTime` on every load, with no version bump.
+- **Tutorial replay (#119):** 2026-11-27: Play the tutorial floor again starts the tutorial run at once, because any move re-sets `tutorial.drag`. The away page id is `Onboarding.AWAY = "v1_0"`.
+- **A save that will not load (#121)** is kept as it was read. Saved data that is not a table, and `/pp check` on a broken save, used to replace it with a fresh game; both now count as load errors and change nothing.
+- **Version tags (#122):** helper and score records (`H:`, `S:`) carry `v<version>`. Requests (`R:`, `Q:`) cannot without breaking older builds. The release toc's Version must be digits and dots, or no tag is sent (a leading "v" is dropped).
 - **Pacing:** the input lock after a move is about 2 s at full animation, 1.2 s reduced, 0.4 s minimal. Team cards use icons, not 3D portraits, to keep CPU low.
 - **Offline evidence for client assumptions:** our TGAs match the format of 2,758 working TGAs in installed addons (type 2, 32 bpp, 8-bit alpha), and the installed Forever addon Curator uses the same PlayerModel calls
   (`SetDisplayInfo` in a pcall, `OnModelLoaded`, `HasAnimation`, camera setters). The middle dot renders in installed addons, so player text may use it.
@@ -215,6 +235,8 @@ Not done from the audit: a filter for the contract picker, Heroic results' "x1.5
   fallback, or a press that never reached the board. If it was taken after the reopen, a stuck `S.busy` or `S.hiding` rank first.
   `UI/Screens/Battle/Watchdog.lua` recovers from each (a `noPress` only records) and writes which in `PuzzlesPeonsDB.inputWatch` (`/pp check`
   prints it). Read that record from the next client save before changing the input code.
+- Save size (#122, `tools/qa/sv_size.lua`, the economy model 45x1): a model player who releases spares saves 42.4 KB at 10 h, 47.5 KB at 20 h and 50.8 KB at 45 h (88 to 91 creatures). One who never releases saves 72.0, 96.1 and 135.4 KB (262, 373 and 585 creatures), and would pass 1,000 creatures at about 95 h (extrapolated).
+- #121: a non-integer `run.floor` throws at `Core/TempleDepths.lua:12` (the report test relies on that corruption). `db.brokenSave` is never pruned, and a second broken save nests inside the first. `W.Safe` uses `pcall`, so the report has the error messages but no stack lines.
 - Battle status chips share one row with the HP bar; with many statuses the bar narrows (a second row needs the board moved).
 - The Blackfathom and Gnomeregan models, HD humanoids and family sounds are unchecked in the client (`docs/CLIENT_CHECKS.md`, "Visuals and models" and "Sound").
 
@@ -226,7 +248,8 @@ Not done from the audit: a filter for the contract picker, Heroic results' "x1.5
 4. Playtest Blackfathom and Gnomeregan for drag feel: whether the water and the fuses read at a glance on the real board, and whether a 3-turn Bomb Frenzy is fair.
 5. The PAD-parity checks in `docs/CLIENT_CHECKS.md`: drag feel at locks and tape, the 7x6 board at UI scale 0.64 (34 px cells), overlays stacked on one orb,
    and the two things only the client can show: Candles from real play (PARTY_KILL with the experience line, bosses, quests) and guild helpers between two characters.
-6. Watch new players with the economy: whether three currencies (gold, Candles, materials) read clearly, and whether draws feel worth 5 Candles.
+6. After the client pass (#123): `RegisterGameMenuEscHandler` (`Blizzard_GameMenuEsc.lua`) could replace `PuzzlesPeonsOverlayCatcher` if it causes no taint.
+7. Watch new players with the economy: whether three currencies (gold, Candles, materials) read clearly, and whether draws feel worth 5 Candles.
 
 ## Where things are
 - `docs/DESIGN.md` the game as built; `docs/ARCHITECTURE.md` module contracts, data shapes, event log, save versions; `docs/EMULATOR.md` the browser harness;
