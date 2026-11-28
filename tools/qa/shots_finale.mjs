@@ -149,9 +149,12 @@ function checks() {
       qa.check(finaleShown(qa) && !awayShown(qa) && !ledgerShown(qa), 'reopened, the finale is still up and the pages still wait');
       qa.check(qa.lua1('local t = PuzzlesPeonsDB.profile.tutorial; for k, v in pairs(t) do if k:find("^away_") and v then return true end end return false') === false,
         'the away page is not marked seen under it');
-      qa.mustClickText('Keep playing');
+      // #123: at the small scale Esc closes it instead, as the top panel; the window stays and the pages follow the same way.
+      if (scale === 1) qa.mustClickText('Keep playing');
+      else qa.esc();
       qa.advance(400);
-      qa.check(!finaleShown(qa) && qa.screen() === 'home', 'Keep playing closes it on Home');
+      qa.check(!finaleShown(qa) && qa.screen() === 'home' && qa.shown() === true,
+        `${scale === 1 ? 'Keep playing' : 'Esc'} closes it on Home and the window stays`);
       qa.check(awayShown(qa), 'the away page follows it');
       const notes = qa.lua1(`local p = PP_NS.AwayUI.frame.panel; if not p.notesTitle:IsShown() then return "" end
         local o = { p.notesTitle:GetText() } for _, n in ipairs(p.notes) do if n.text:IsShown() then o[#o + 1] = n.text:GetText() end end

@@ -664,8 +664,9 @@ function HU.addTournamentMethods(f)
       text = "Their scores leave your board, this week and in later weeks. To show them again, click Hidden at the top of the board.",
       acceptText = "Hide",
       onAccept = function()
-        local ok = UI.Data.tournamentHide(r.norm, r.name)
-        if ok then self.message:Say((r.name or r.norm) .. " is hidden from your board.", "good") end
+        local ok, why = UI.Data.tournamentHide(r.norm, r.name)
+        if ok then self.message:Say((r.name or r.norm) .. " is hidden from your board.", "good")
+        elseif why == "full" then self.message:Say("You can hide 50 players at most. Show the hidden ones again first.") end
         self:Refresh()
       end,
     })

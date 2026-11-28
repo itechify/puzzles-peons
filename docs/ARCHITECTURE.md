@@ -1645,9 +1645,14 @@ The main stage's key is the dungeon key and its floors, rewards and level are th
   `Game.finishRun` calls `Tournament.record` inside the claimed guard (`rewards.tournament`), and its Candle chain gives the
   tournament its own branch, so the generic first-clear Candle never pays; `Profile.isUnlocked` and `Profile.repair`;
   `Economy.CAPS.tournament = 2` and the `tournament` source.
-- `Game.settleTournament(db, clock)` closes a finished week (place, first-place bonus) and opens the current one. Home, a
-  heard score and a Start call it, and it pays once per week.
-- `Tournament.hear(p, week, norm, name, score, champ, via, now)` files a heard score on the saved board after validation.
+- `Game.settleTournament(db, clock)` closes a finished week (its place, kept in `profile.tournament.last`) and opens the
+  current one. Home, a heard score and a Start call it. 1.0: nothing is paid for a place (`ns.TournamentTop` is gone).
+- `Tournament.hear(p, week, norm, name, score, champ, via, now)` files a heard score on the saved board after validation,
+  and drops a hidden sender ("hidden").
+- Hidden players (1.0): `Game.hideTournamentPlayer(db, norm, name)` and `Game.showTournamentPlayers(db)` call
+  `Tournament.hide` (refuses "" and, past `HIDDEN_MAX` 50, returns "full") and `Tournament.unhideAll`;
+  `Tournament.hiddenNames(p)` lists them for the panel. `profile.tournament.hidden = { [norm] = name }` carries over in
+  `settleTo` and `repair`.
   The wire codec is `Tournament.encodeScore`, `encodeRequest`, `decode` and `encodeOwn`.
 - The draw (#101): weeks before `Tournament.DRAW_FROM` (2972, Tue 2026-12-15) keep the first draw from the week's own
   seed; from it on, `Tournament.drawn` takes the rule and the boss from shuffled blocks so neither repeats the week

@@ -12402,6 +12402,7 @@ scenario('tournament93text', "RANKING TOURNAMENTS (#93), the longest texts: the 
   if (!qa.lua1(`return ${HOME}.tournamentPanel:IsShown()`)) { qa.clickRegion(`${HOME}.tournamentBanner`, 'the card'); qa.advance(300); }
   const longRow = plain(qa.lua1(`for _, r in ipairs(${HOME}.tournamentPanel.board.rows) do if r:IsShown() and r.data and r.data.score == 2350 then return r.name:GetText() end end`));
   qa.check(longRow.startsWith('Abcdefghijklmn'), `the 28-character name is on the board (${longRow})`);
+  const rowsWith = (score) => qa.lua1(`local n = 0 for _, r in ipairs(${HOME}.tournamentPanel.board.rows) do if r:IsShown() and r.data and r.data.score == ${score} then n = n + 1 end end return n`);
   // 1.0: the hide confirm for the 28-character name, and a full hidden list ("Hidden (50)" and its tooltip's cap).
   const longIdx = qa.lua1(`for i, r in ipairs(${HOME}.tournamentPanel.board.rows) do if r:IsShown() and r.data and r.data.score == 2350 then return i end end return 0`);
   qa.hoverRegion(`${HOME}.tournamentPanel.board.rows[${longIdx}]`);
@@ -12420,6 +12421,14 @@ scenario('tournament93text', "RANKING TOURNAMENTS (#93), the longest texts: the 
   qa.check(qa.lua1(`return ${HOME}.tournamentPanel.board.hidden.label:GetText()`) === 'Hidden (50)', `Hidden (50) (${qa.lua1(`return ${HOME}.tournamentPanel.board.hidden.label:GetText()`)}, ${qa.lua1('local _, n = PP_NS.Tournament.hiddenNames(PuzzlesPeonsDB.profile); return n')}, ${qa.lua1(`return ${HOME}.tournamentPanel:IsShown()`)})`);
   const htip = qa.tipOf(`${HOME}.tournamentPanel.board.hidden`);
   qa.check(htip.includes('and 40 more') && htip.includes('Click to show them again.'), 'the Hidden tooltip lists ten and counts the rest');
+  // Past the cap Hide refuses, and says so.
+  const fullIdx = qa.lua1(`for i, r in ipairs(${HOME}.tournamentPanel.board.rows) do if r:IsShown() and r.data and r.data.score == 2350 then return i end end return 0`);
+  const fc = qa.centerOf(`${HOME}.tournamentPanel.board.rows[${fullIdx}]`);
+  qa.w.click(fc[0], fc[1], 'RightButton');
+  qa.advance(300);
+  qa.mustClickText('Hide');
+  qa.advance(100);
+  qa.check(qa.containing('You can hide 50 players at most.').length === 1 && rowsWith(2350) === 1, 'a 51st hide is refused with a message, the row stays');
   qa.clickRegion(`${HOME}.tournamentPanel.board.hidden`, 'Hidden (50)');
   qa.advance(300);
   qa.check(qa.exact('Show hidden players?').length === 1, 'the show confirm for fifty players');

@@ -1144,7 +1144,7 @@ and `tools/qa/shots_tournament.mjs`.
       "Your board: 2nd of 3 this week" and "Grade B prize: 8 Commendations" (a first win at S: "Grades C to S: 40
       Commendations and 2 Candles" and "Tournament Champion this week!"). A run that used a continue says it is not scored.
 - [ ] The weekly reset: leave a character logged out over the Tuesday (or your region's) reset with a board of at least five
-      scores. On login the card's panel shows "Last week: Nth of M", and first place pays 300 gold and 10 Commendations once.
+      scores. On login the card's panel shows "Last week: Nth of M" (1.0: a place pays nothing).
 - [ ] A run started before the reset and finished after it: it plays the old week's dungeon to the end and scores for the old
       week (or says the week ended, if the new week was already opened on Home).
 - [ ] If BugSack shows anything from `TournamentNet.lua`, `Tournament.lua` or `Home/Tournament.lua`, send the trace.
@@ -1232,7 +1232,8 @@ How to play (#119).
 
 The ending (#120).
 - [ ] Clear Blackrock Depths: Continue opens the finale, the 3D models fade in with the page, the gate-and-brazier crop and the warm tint look right, and Keep playing leads on to the away page or the Ledger.
-- [ ] Close the window with the finale up and reopen it: the finale is still there.
+- [ ] Close the window with the finale up (the X, or combat) and reopen it: the finale is still there.
+- [ ] Esc with the finale up closes it like Keep playing (#123): the window stays, and the away page or the Ledger follows.
 - [ ] The finale's "new forms you can evolve" line shows the first evolvable creature's icon (the emulator lacks that art).
 - [ ] What's new leads with "New in 1.0.0:" and six lines, each on one line, at UI scale 1.0 and 0.64.
 

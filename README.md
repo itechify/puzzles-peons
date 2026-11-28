@@ -128,12 +128,15 @@ the table in `PuzzlesPeonsDB.brokenSave.save` back over `PuzzlesPeonsDB`. Keep a
 
 ## License
 
+Copyright (C) 2026 egberticus (itechify on GitHub).
+
 Puzzles & Peons is made by egberticus on Discord (itechify on GitHub) and released under the GNU General Public
 License v3.0 ([`LICENSE`](LICENSE)). You may share and change it, and a changed version you share must stay under the
 same license with its source open.
 
-The license covers the addon's code and its own art (`PuzzlesPeons/Media`). The creature models, icons and sounds it
-shows belong to Blizzard Entertainment and come from the World of Warcraft client; they are not part of this project.
+The license covers the addon's code and its own art in `PuzzlesPeons/Media`, which the scripts in `tools/art` draw (the
+prize machine's sign is lettered in the client's Friz Quadrata font). The creature models, icons and sounds it shows
+belong to Blizzard Entertainment and come from the World of Warcraft client; they are not part of this project.
 
 ## For contributors
 
