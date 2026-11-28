@@ -113,7 +113,7 @@ local function printHelp()
   say("  |cffffd100/pp report|r: a report on any problem, ready to copy and send")
   say("  |cffffd100/pp check|r: test this client (art, models, APIs) and save a report; |cffffd100/pp check sound|r also tests sounds")
   say("  |cffffd100/pp help|r: this list")
-  say("  Esc closes the window. A run in progress is always saved.")
+  say("  Esc closes the top panel, then the window. A run in progress is always saved.")
 end
 
 local function slash(msg)
