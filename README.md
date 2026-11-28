@@ -6,6 +6,8 @@ A Puzzle & Dragons style orb puzzle RPG that runs inside the WoW Forever client.
 elementals, Defias, worgen and dragons, build a team of five with a borrowed helper, and fight through miniature dungeons by dragging one orb
 across the board. Every orb it passes swaps along the way, and matches, cascades and combos power your creatures' attacks.
 
+Version 1.0.0. `CHANGELOG.md` lists what is new.
+
 ## What is in it
 
 - Twenty dungeons: Elwynn Forest (Hogger), Westfall (Foe Reaper 4000), Ragefire Chasm (the Searing Blade cult and
@@ -62,51 +64,71 @@ across the board. Every orb it passes swaps along the way, and matches, cascades
   twice per run. A continued run cannot earn the Swift medal.
 - Up to five saved teams. Switch between them on the Team screen or Home; the Restricted medal tooltip says which team qualifies.
 - Built for interruptions: close it any time, even mid-drag. Your run is saved after every move and survives `/reload` and
-  logout. It hides itself when you enter combat.
+  logout. It hides itself when you enter combat, unless you set it to stay open.
+- How to play: every rule in one place, with the numbers. The "?" in the title bar or `/pp guide` opens it.
 
 ## Install
 
-Copy the `PuzzlesPeons` folder into `World of Warcraft\_forever_\Interface\AddOns\`, or from a shell in this repo run:
+1. Unzip the release zip (`PuzzlesPeons-1.0.0.zip`) into `World of Warcraft\_forever_\Interface\AddOns\`. You should end up
+   with `AddOns\PuzzlesPeons\PuzzlesPeons.toc`.
+2. Restart the client (a brand-new addon folder may not appear after `/reload`) and type `/pp`.
+
+From a copy of this repo, the install script does the same copy:
 
 ```sh
 tools/install.sh "/c/Program Files (x86)/World of Warcraft/_forever_/Interface/AddOns"     # --dry-run to preview
 ```
 
-Then restart the client (a brand-new addon folder may not appear after `/reload`) and type `/pp`.
-
-To update, run the same command again and `/reload`. Your progress lives in `WTF\Account\<account>\SavedVariables\PuzzlesPeons.lua`
-and carries over to the new version.
+To update, unzip or run the script again and `/reload`. Your progress carries over.
 
 ## Commands
 
 | | |
 |---|---|
-| `/pp` or `/peons` | open or close the window (also the AddOn compartment button on the minimap) |
+| `/pp` or `/peons` | open or close the window (the AddOn compartment button on the minimap does too) |
+| `/pp guide` | How to play: every rule, with the numbers |
+| `/pp report` | a report on any problem, ready to select, copy and send |
+| `/pp check` | test this client (art, models, APIs) and save a report. `/pp check sound` also plays each sound |
+| `/pp help` | the list of commands |
 | `/pp candles` | how many Candles you have and how full the meter is |
-| `/pp check` | self-test of textures, creature models, animations and APIs. The report is saved for troubleshooting |
-| `/pp check sound` | the same, plus a test of each sound (you will hear short clips) |
-| `/pp reset window` | recentre the window and reset its scale |
+| `/pp reset window` | put the window back in the middle at its default size |
+| Key Bindings | "Open or close the window", under Puzzles & Peons. It has no key until you set one |
+| Esc | close the top panel, then the window. A drag in progress is committed if you already swapped an orb |
 | Drag the title bar or the corner grip | move or scale the window |
-| Esc | close. A drag in progress is committed if you already swapped an orb |
 
 ## How to play
 
 Hold the left mouse button on an orb and move: it swaps with every orb it passes, diagonals included. The timer starts on
-the first swap. Let go to resolve. Three or more in a line match, touching matches of one colour are one combo, and every
-extra combo raises your damage. Each creature attacks when its own colour is matched, and 5 or more orbs in one match hits
-every enemy. Heal orbs heal, and Blight orbs are junk that enemies make.
+the first swap, and you have 6 seconds. Let go to resolve. Three or more in a line match, touching matches of one colour
+are one combo, and every extra combo raises your damage. Each creature attacks when its own colour is matched, and 5 or
+more orbs in one match hits every enemy. Heal orbs heal, and Blight orbs are junk that enemies make.
 
 Watch each enemy's countdown and its intent, click an enemy to target it, and click a creature card with a glowing border to
-use its skill. Skills and supplies cost no turn.
+use its skill. Skills and supplies cost no turn. The "?" in the title bar has the rest.
 
-## Status
+## Your save
 
-This is the first playable milestone. It has been verified offline with Lua unit tests, a browser and Node emulator that
-runs the addon's real Lua against an emulated WoW UI API, and scripted end-to-end playthroughs. It has never been run in the
-real WoW Forever client. 3D models, sounds, text fit and the true drag feel are unverified there. `docs/CLIENT_CHECKS.md` is
-the checklist for the first real session, and it starts with a five-minute smoke test.
+One game per account: every character plays the same save, and Candles from alts share one weekly cap.
 
-## Development
+The save is `WTF\Account\<account>\SavedVariables\PuzzlesPeons.lua`. If it will not load, Home shows the error and
+changes nothing. Copy the error opens `/pp report` with the whole message. Start a new game starts again and keeps the
+old save inside the new one, under `PuzzlesPeonsDB.brokenSave.save`.
+
+To get that old save back (after an update that fixes the error, say): log out, open the SavedVariables file, and copy
+the table in `PuzzlesPeonsDB.brokenSave.save` back over `PuzzlesPeonsDB`. Keep a copy of the file first.
+
+## Known issues
+
+- The real client has barely been played. Most of the game was checked offline, in an emulator that runs the addon's real
+  Lua. Models, sounds, text fit and the feel of the drag may still be off in the client. `docs/CLIENT_CHECKS.md` lists
+  what to look at.
+- [#115](https://github.com/itechify/puzzles-peons/issues/115): once in the client, the board stopped taking input after
+  a helper's active skill. Closing and reopening the window fixed it. The addon now tries to recover by itself and
+  records what happened; if you see it, send `/pp report`.
+
+No license or store listing has been chosen yet, so the repo has no LICENSE file.
+
+## For contributors
 
 ```sh
 bash scripts/test.sh                                  # lint + Lua 5.1 unit tests
@@ -117,6 +139,11 @@ node tools/qa/playthrough.mjs kobold elwynn 2         # headless end-to-end runs
 node tools/emulator/build.mjs                         # then open tools/emulator/dist/index.html (file://)
 bash tools/qa/shots_all.sh <name>                     # screenshots into _scratch/out/<name>/
 bash scripts/lua.sh tools/sim/sim.lua 100 200         # balance simulator
+bash scripts/release.sh 1.0.0                         # tests, then the release zip; never tags or pushes
 ```
+
+`scripts/release.sh` runs the tests, stages the files `tools/install.sh` copies, writes the version into the staged
+`.toc` only, and zips it to `~/Coding/_artifacts/puzzles-peons/releases/`. `.pkgmeta` is a draft for a packager and has
+not been run through one.
 
 Read `AGENTS.md`, `docs/DESIGN.md`, `docs/ARCHITECTURE.md` and `NOTES.md` before changing things.
