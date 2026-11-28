@@ -36,7 +36,7 @@ const newerLines = (qa, from = 0) => qa.w.getChat().slice(from).map((c) => plain
 function tickBoth(a, b, ms, step = 100) {
   for (let t = 0; t < ms; t += step) { a.w.advance(step); b.w.advance(step); }
 }
-// The emulator's toc version, as the addon tags it ("the toc version").
+// The emulator's toc version, as the addon tags it (read live, so it follows the toc's Version line).
 const tocVersion = (qa) => qa.lua1('return C_AddOns.GetAddOnMetadata("PuzzlesPeons", "Version")');
 
 scenario('tagged', 'records carry the version tag, requests stay bare, and both sides still file each other', (make) => {
