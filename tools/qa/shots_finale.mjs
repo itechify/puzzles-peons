@@ -140,8 +140,10 @@ function checks() {
       qa.checkIdle('the finale open');
       // The window closed with the finale up (Esc, combat) and opened again: the finale keeps its place and the pages
       // behind it keep waiting (the away page is not marked seen under it, the Ledger does not stamp under it).
-      qa.esc();
-      qa.check(qa.shown() === false, 'Esc closes the window');
+      // #123: Esc closes the finale first (it is the top panel, like Keep playing), so the window is closed directly here.
+      qa.lua1('PuzzlesPeonsFrame:Hide() return 1');
+      qa.advance(100);
+      qa.check(qa.shown() === false, 'the window closes with the finale up');
       qa.open();
       qa.advance(400);
       qa.check(finaleShown(qa) && !awayShown(qa) && !ledgerShown(qa), 'reopened, the finale is still up and the pages still wait');
