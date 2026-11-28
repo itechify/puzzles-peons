@@ -372,7 +372,11 @@ frame.menuButton = menuButton
 local helpButton = W.Button(titleBar, {
   text = "?", width = 22, height = 22, style = "quiet", font = "small", sound = "tab",
   tooltip = "How to play", tooltipBody = "The rules of a run and what each screen is for.",
-  onClick = function() if UI.current ~= "help" then UI.Show("help") end end,
+  -- 1.0: the open panels (the finale, the report, the away page, a picker) close first, so Help is not under them.
+  onClick = function()
+    if UI.CloseOverlays then UI.CloseOverlays() end
+    if UI.current ~= "help" then UI.Show("help") end
+  end,
 })
 helpButton:SetPoint("RIGHT", closeButton, "LEFT", -4, 0)
 helpButton:Hide()
@@ -876,6 +880,17 @@ function UI.PopOverlay(key)
   if key == nil then return end
   if type(key) == "table" then key.ppOverlayClose = nil end
   dropOverlay(key)
+  syncOverlays()
+end
+
+-- Closes every panel on the stack, top first, as repeated Esc presses would (the "?" button, 1.0).
+function UI.CloseOverlays()
+  for _ = 1, 32 do
+    local top = topOverlay()
+    if not top then break end
+    W.Safe(top.close)
+    if topOverlay() == top then dropOverlay(top.close) end
+  end
   syncOverlays()
 end
 

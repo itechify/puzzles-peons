@@ -13165,6 +13165,12 @@ scenario('helpButtons', 'HELP AND REPORT BUTTONS (#123): hidden or greyed while 
   qa.advance(200);
   qa.clickRegion('PuzzlesPeonsFrame.helpButton', 'the "?"');
   qa.check(qa.screen() === 'help', `the "?" opens the Help screen (${qa.screen()})`);
+  // 1.0: the "?" closes the panels on the Esc stack first (here the report), so Help is never under them.
+  qa.lua1('PP_NS.UI.Show("home"); PP_NS.ReportUI.Show(); return 1');
+  qa.advance(300);
+  qa.clickRegion('PuzzlesPeonsFrame.helpButton', 'the "?" over the report');
+  qa.check(qa.screen() === 'help' && qa.lua1('return PP_NS.ReportUI.IsShown()') === false && qa.lua1('return PP_NS.UI.OverlayDepth()') === 0,
+    `the "?" over the report closes it and opens Help on top (${qa.screen()}, depth ${qa.lua1('return PP_NS.UI.OverlayDepth()')})`);
   // A new player on the starter screen, with How to play in place: still no "?" (Help's nav strip would lead past the choice).
   const fresh = new QA('helpButtons-starter', { seed: 1232 });
   fresh.open();
