@@ -120,7 +120,7 @@ the table in `PuzzlesPeonsDB.brokenSave.save` back over `PuzzlesPeonsDB`. Keep a
 ## Known issues
 
 - The real client has barely been played. Most of the game was checked offline, in an emulator that runs the addon's real
-  Lua. Models, sounds, text fit and the feel of the drag may still be off in the client. `docs/CLIENT_CHECKS.md` lists
+  Lua. Models, sounds, text fit and the feel of the drag may still be off in the client. [`docs/CLIENT_CHECKS.md`](docs/CLIENT_CHECKS.md) lists
   what to look at.
 - [#115](https://github.com/itechify/puzzles-peons/issues/115): once in the client, the board stopped taking input after
   a helper's active skill. Closing and reopening the window fixed it. The addon now tries to recover by itself and

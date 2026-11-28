@@ -278,7 +278,9 @@ tooltip no longer says "latest 14d ago" above it.
 `Onboarding.AWAY` is `"v1_0"`, so every established save gets the page once more after the update. Since #120 the page
 leads with the release notes: "New in 1.0.0:" and up to six lines (`UI.Data.RELEASE_NOTES_MAX`) from the top entry of
 `Content/Changelog.lua`, then the save's own lines as before. With release notes and no lines of its own, the subtitle
-reads "You have tried everything that is open." `CHANGELOG.md` keeps the long form of the same notes.
+reads "You have tried everything that is open." `CHANGELOG.md` keeps the long form of the same notes. Six notes cost 90
+px, so a page of twelve rows shrinks them to fit the window: about 31 high in a 660 window, just over the 30 floor
+(`ROW_H_MIN`). A seventh note would need fewer rows or a shorter note line.
 
 ### Assists and team badges (#9, #37)
 
