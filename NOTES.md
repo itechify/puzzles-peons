@@ -139,6 +139,8 @@ Open (1.0), the user's calls:
 - **The credits line.** The finale says "Made by the Puzzles & Peons contributors." (`UI/Finale.lua`); the user may want names.
 - **The real-client pass.** The client has barely been played (#115 and #117 came from it). `docs/CLIENT_CHECKS.md`, "1.0 (#117 to #123)", lists what 1.0 added.
 
+1.0 release candidate, merged untagged (2026-11-27): the .toc already reads 1.0.0. If the real-client pass leads to fixes, bump the version (1.0.1 or 1.0.0 stays only if nothing changes) so `/pp report` and the guildmate notice can tell builds apart. Known: in battle the error notice strip covers the floor and turn line for its 8 seconds.
+
 #55 (2026-11-22): the Candle draw is Gizzik's Prize-o-Matic, a crank machine with a capsule show (art by `tools/art/make_prize.py`). Its five new
 sounds have not been heard; see `docs/CLIENT_CHECKS.md`.
 
