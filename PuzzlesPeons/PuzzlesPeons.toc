@@ -2,7 +2,7 @@
 ## Title: Puzzles & Peons
 ## Notes: Collect Warcraft creatures, build a team and match orbs through miniature dungeons.
 ## Author: Puzzles & Peons contributors
-## Version: 0.1.0
+## Version: 1.0.0
 ## Category: Minigames
 ## IconTexture: Interface\Icons\INV_Misc_Head_Murloc_01
 ## SavedVariables: PuzzlesPeonsDB
@@ -97,6 +97,9 @@ Content\Quartermaster.lua
 Content\PrizeQuips.lua
 Content\Latents.lua
 Content\StageArt.lua
+# 1.0: How to play topics and the release notes
+Content\Help.lua
+Content\Changelog.lua
 
 # Presentation
 UI\Theme.lua
@@ -125,6 +128,7 @@ UI\Data\Helpers.lua
 UI\Data\Upgrades.lua
 UI\Data\TeamConfig.lua
 UI\Data\Latents.lua
+UI\Data\CreatureTip.lua
 UI\Data\Features.lua
 UI\HelperNet.lua
 # #93: the Ranking Tournament: its transport (on the helper transport's rules) and its UI data
@@ -134,6 +138,8 @@ UI\Data\Shop.lua
 UI\Data\Commendations.lua
 UI\Data\Tomes.lua
 UI\Data\InputWatch.lua
+UI\Data\Help.lua
+UI\Data\Finale.lua
 UI\Sequencer.lua
 UI\Sound.lua
 UI\OrbArt.lua
@@ -147,6 +153,8 @@ UI\Ledger.lua
 UI\Away.lua
 UI\Earn.lua
 UI\SelfCheck.lua
+UI\Finale.lua
+UI\Report.lua
 UI\Screens\Home.lua
 UI\Screens\Home\LeaderNote.lua
 UI\Screens\Home\Dungeons.lua
@@ -164,6 +172,7 @@ UI\Screens\Home\Helpers.lua
 UI\Screens\Home\Friends.lua
 UI\Screens\Home\Screen.lua
 UI\Screens\Bounties.lua
+UI\Screens\Help.lua
 UI\Screens\Starter.lua
 UI\Screens\TeamTomes.lua
 UI\Screens\TeamUpgrades.lua

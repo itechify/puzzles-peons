@@ -1,5 +1,6 @@
 local ADDON, ns = ...
--- Settings: sound, animation intensity, move time, combat behaviour, window reset and abandoning a run.
+-- Settings: sound, animation intensity, combat behaviour, window reset and abandoning a run.
+-- The move time is the same 6 s for every player (#118), so it is not a setting.
 -- Also registers a small page in the game's own Settings panel (AddOns tab) that explains /pp.
 --
 -- Settings are presentation preferences stored in db.settings; the shell writes them directly through
@@ -74,23 +75,11 @@ local function create(parent)
   local y = -30
 
   -- Play.
-  local play = section(f, "Play", 220)
+  local play = section(f, "Play", 168)
   play:SetPoint("TOPLEFT", G, y)
-  y = y - 220 - G
+  y = y - 168 - G
 
-  caption(play, "Move time (starts on your first swap)", -30)
-  f.moveTime = W.Choice(play, {
-    width = ROW_W, height = 26,
-    options = {
-      { key = "relaxed", label = "Relaxed 8 s", tooltip = "Eight seconds to drag. Good for learning long paths." },
-      { key = "standard", label = "Standard 6 s", tooltip = "Six seconds: the classic pace." },
-      { key = "brisk", label = "Brisk 4.5 s", tooltip = "Four and a half seconds, for players who want the pressure." },
-    },
-    get = get("moveTime"), set = set("moveTime"),
-  })
-  f.moveTime:SetPoint("TOPLEFT", PAD, -46)
-
-  f.animCaption = caption(play, "Animations", -82)
+  f.animCaption = caption(play, "Animations", -30)
   f.anim = W.Choice(play, {
     width = ROW_W, height = 26,
     options = {
@@ -102,31 +91,31 @@ local function create(parent)
     },
     get = get("anim"), set = set("anim", function() f:Refresh() end),
   })
-  f.anim:SetPoint("TOPLEFT", PAD, -98)
+  f.anim:SetPoint("TOPLEFT", PAD, -46)
 
   f.sound = W.Checkbox(play, {
     label = "Sound effects", width = 170,
     tooltip = "Sound effects", tooltipBody = "Clicks, combo chimes and battle sounds. They follow the game's sound-effects volume.",
     get = get("sound"), set = set("sound"),
   })
-  f.sound:SetPoint("TOPLEFT", PAD, -134)
+  f.sound:SetPoint("TOPLEFT", PAD, -82)
 
   f.numbers = W.Checkbox(play, {
     label = "Damage numbers", width = 170,
     tooltip = "Damage numbers", tooltipBody = "Show floating numbers for hits and heals during battle.",
     get = get("showDamageNumbers"), set = set("showDamageNumbers"),
   })
-  f.numbers:SetPoint("TOPLEFT", PAD + 184, -134)
+  f.numbers:SetPoint("TOPLEFT", PAD + 184, -82)
 
   f.toasts = W.Checkbox(play, {
     label = "Candle toasts", width = 170,
     tooltip = "Candle toasts", tooltipBody = "Show a small notice when you earn Candles. It waits while you are in combat or in the middle of a move.",
     get = get("toasts"), set = set("toasts"),
   })
-  f.toasts:SetPoint("TOPLEFT", PAD, -160)
+  f.toasts:SetPoint("TOPLEFT", PAD, -108)
 
   local playNote = W.Text(play, "small", "Changes apply from your next move.", "dim")
-  playNote:SetPoint("TOPLEFT", PAD, -192)
+  playNote:SetPoint("TOPLEFT", PAD, -140)
 
   -- Combat.
   local combat = section(f, "When you enter combat", 112)
@@ -194,10 +183,31 @@ local function create(parent)
   })
   f.restart:SetPoint("TOPRIGHT", -PAD, -70)
 
-  -- #81: the "While you were away" page, shown once after an update, stays reachable here, in the footer row (the page
-  -- has no spare height for another section row).
+  -- The footer (version and /pp), then a row of three: How to play, Report a problem and What's new. #118 freed the
+  -- height for the row. How to play and the report are other 1.0 tickets: each button stays greyed out until its screen
+  -- or panel exists (Refresh checks).
+  f.footer = W.TextBlock(f, "small", INNER, 26, "dim")
+  f.footer:SetPoint("TOPLEFT", G, y - 2)
+  f.footer:SetJustifyH("LEFT")
+
+  local BTN_W = math.floor((INNER - G * 2) / 3)
+  local rowY = y - 2 - 26 - 6
+  f.howTo = W.Button(f, {
+    text = "How to play", width = BTN_W, height = 24, font = "small",
+    tooltip = "How to play", tooltipBody = "The rules of a run and what each screen is for.",
+    onClick = function() UI.Show("help") end,
+  })
+  f.howTo:SetPoint("TOPLEFT", G, rowY)
+  f.report = W.Button(f, {
+    text = "Report a problem", width = BTN_W, height = 24, font = "small",
+    tooltip = "Report a problem", tooltipBody = "Shows your game version and any recent errors as text you can copy and send.",
+    onClick = function() if ns.ReportUI and ns.ReportUI.Show then ns.ReportUI.Show() end end,
+  })
+  f.report:SetPoint("LEFT", f.howTo, "RIGHT", G, 0)
+
+  -- #81: the "While you were away" page, shown once after an update, stays reachable here.
   f.away = W.Button(f, {
-    text = "What's new", width = 110, height = 24, font = "small",
+    text = "What's new", width = BTN_W, height = 24, font = "small",
     tooltip = "What's new", tooltipBody = "Opens the While you were away page: new dungeons, stages to win and the systems you have not tried.",
     onClick = function()
       UI.Show("home")
@@ -208,10 +218,7 @@ local function create(parent)
     end,
   })
 
-  f.footer = W.TextBlock(f, "small", INNER - 110 - 8, 26, "dim")
-  f.footer:SetPoint("TOPLEFT", G, y - 2)
-  f.footer:SetJustifyH("LEFT")
-  f.away:SetPoint("TOPRIGHT", f, "TOPLEFT", G + INNER, y - 3)
+  f.away:SetPoint("LEFT", f.report, "RIGHT", G, 0)
 
   function f:AskAbandon()
     local D = UI.Data
@@ -267,7 +274,6 @@ local function create(parent)
 
   function f:Refresh()
     local D = UI.Data
-    self.moveTime:Refresh()
     self.anim:Refresh()
     self.sound:Refresh()
     self.numbers:Refresh()
@@ -297,9 +303,13 @@ local function create(parent)
       self.abandon:SetOn(false, D.reason("noRun"))
     end
 
+    local help = ns.Screens.help
+    self.howTo:SetOn(help ~= nil and type(help.create) == "function", "How to play is not in this version yet.")
+    self.report:SetOn(ns.ReportUI ~= nil and type(ns.ReportUI.Show) == "function", "The problem report is not in this version yet.")
+
     local version = addonVersion()
     self.footer:SetText("Puzzles & Peons" .. (version and (" " .. version) or "") ..
-      "\n/pp or /peons opens and closes this window.")
+      "\n/pp, /peons or a key binding opens and closes this window.")
   end
 
   return f
@@ -342,7 +352,7 @@ function UI.RegisterBlizzardOptions()
   body:SetPoint("TOPLEFT", 16, -48)
   body:SetText("An orb-matching dungeon crawl with Warcraft creatures.\n\n" ..
     "Type /pp (or /peons) to open or close the game window, or click its entry in the addon list on the " ..
-    "minimap. Esc closes it. The game's own options (sound, animation, move time, combat behaviour) are on " ..
+    "minimap. Esc closes it. The game's own options (sound, animation, combat behaviour) are on " ..
     "the Settings tab inside the window.\n\nYour run is saved after every move, so you can close the window, " ..
     "reload or log out at any time.")
 

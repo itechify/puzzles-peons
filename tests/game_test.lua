@@ -444,15 +444,27 @@ T.test("actives: convert, spawn, delay, shield and heal change the run as descri
   T.eq(db2.run.status.shield.turns, 2)
 end)
 
-T.test("moveTime combines the setting, the leader and statuses", function()
+T.test("moveTime combines the 6 s base, the leader and statuses", function()
   local db = newDb("kobold")
   Game.startRun(db, "elwynn", 8)
-  -- 6 s standard + 1.5 s leader + 0.5 s for the Geomancer's Extend Time awakening.
+  -- 6 s base + 1.5 s leader + 0.5 s for the Geomancer's Extend Time awakening.
+  T.eq(ns.Combat.BASE_MOVE_TIME, 6)
   T.eq(Game.moveTime(db), 8)
-  db.settings.moveTime = "relaxed"
-  T.eq(Game.moveTime(db), 10)
   db.run.status.haste = { seconds = 1, turns = 1 }
-  T.eq(Game.moveTime(db), 9)
+  T.eq(Game.moveTime(db), 7)
+end)
+
+T.test("#118: the move time ignores an old settings.moveTime, in battle and on the team preview", function()
+  local db = newDb("kobold")
+  local preview = Game.teamPreview(db).moveTime
+  Game.startRun(db, "elwynn", 8)
+  local base = Game.moveTime(db)
+  for _, old in ipairs({ "relaxed", "brisk", "standard", "junk", 3 }) do
+    db.settings.moveTime = old
+    T.eq(Game.moveTime(db), base, "battle, settings.moveTime = " .. tostring(old))
+    T.eq(Game.teamPreview(db).moveTime, preview, "preview, settings.moveTime = " .. tostring(old))
+  end
+  T.eq(preview, base)
 end)
 
 T.test("setTarget picks a living enemy and ignores dead or missing ones", function()

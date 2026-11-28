@@ -336,7 +336,7 @@ T.test("fog: Deadmines Heroic has 1 s less move time and boss combo shields need
   Game.startRun(normal, "deadmines", 8)
   Game.startRun(heroic, "deadmines", 8, { heroic = true })
   T.eq(Game.moveTime(heroic), Game.moveTime(normal) - 1)
-  T.eq(Combat.moveTime(nil), Combat.MOVE_TIMES.standard)
+  T.eq(Combat.moveTime(nil), Combat.BASE_MOVE_TIME)
   -- the minimum still holds
   T.eq(Combat.moveTime({ heroic = true, modifier = { key = "fog", seconds = 1 }, team = {}, status = { haste = { seconds = 9 } } }),
     Combat.MIN_MOVE_TIME)

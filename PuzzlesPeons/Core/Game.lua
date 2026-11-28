@@ -968,7 +968,7 @@ function Game.setTarget(db, enemyIndex)
 end
 
 function Game.moveTime(db)
-  return ns.Combat.moveTime(db.run, db.settings and db.settings.moveTime)
+  return ns.Combat.moveTime(db.run)
 end
 
 -- Validates a drag path against the board without touching it. Returns swaps or nil, reason.
@@ -1476,7 +1476,7 @@ function Game.teamPreview(db, teamIdx, opts)
   local function text(k) return k and ns.Describe and ns.Describe.leader(k) or nil end
   return {
     hp = hp, rcv = rcv, members = members, badge = badge,
-    moveTime = ns.Combat.moveTime(fake, db.settings and db.settings.moveTime),
+    moveTime = ns.Combat.moveTime(fake),
     leader = leaderKey, leaderName = name(leaderKey), leaderText = text(leaderKey),
     helper = helperKey, helperName = name(helperKey), helperText = text(helperKey),
     helperSlot = helper and ns.Profile.HELPER_SLOT or nil, helperUid = helper and helper.uid or nil,

@@ -46,7 +46,8 @@ UI.NAV_H = 40
 UI.MIN_SCALE, UI.MAX_SCALE = SCALE_FLOOR, MAX_SCALE
 
 -- Screens that show the nav strip, and are remembered as "where the player was".
-local NAV_SCREENS = { home = true, dungeons = true, team = true, recruit = true, book = true, settings = true, bounties = true }
+local NAV_SCREENS = { home = true, dungeons = true, team = true, recruit = true, book = true, settings = true, bounties = true,
+  help = true } -- 1.0 (T2): How to play keeps the nav strip
 
 local function clamp(x, lo, hi)
   if x < lo then return lo end
@@ -88,9 +89,14 @@ do
   Theme.ApplyBackdrop(frame, "windowFrame", nil, { 1, 1, 1, 1 })
 end
 
+-- Esc closes the window. While a panel is up over a screen, the overlay code below swaps this entry for its catcher.
 if type(UISpecialFrames) == "table" then
-  table.insert(UISpecialFrames, "PuzzlesPeonsFrame")   -- Esc closes the window
+  table.insert(UISpecialFrames, "PuzzlesPeonsFrame")
 end
+
+-- The Key Bindings menu (Bindings.xml): its own section with one key, "Open or close the window".
+BINDING_HEADER_PUZZLESPEONS = "Puzzles & Peons"
+BINDING_NAME_PUZZLESPEONS_TOGGLE = "Open or close the window"
 
 local function windowTable()
   local db = ns.db
@@ -361,6 +367,34 @@ menuButton:SetPoint("RIGHT", closeButton, "LEFT", -4, 0)
 menuButton:Hide()
 frame.menuButton = menuButton
 
+-- 1.0: "?" opens How to play (UI.Show("help")). It shows only once that screen exists, and never on the starter or
+-- Results screens: Help has the nav strip, which would lead out of them.
+local helpButton = W.Button(titleBar, {
+  text = "?", width = 22, height = 22, style = "quiet", font = "small", sound = "tab",
+  tooltip = "How to play", tooltipBody = "The rules of a run and what each screen is for.",
+  -- 1.0: the open panels (the finale, the report, the away page, a picker) close first, so Help is not under them.
+  onClick = function()
+    if UI.CloseOverlays then UI.CloseOverlays() end
+    if UI.current ~= "help" then UI.Show("help") end
+  end,
+})
+helpButton:SetPoint("RIGHT", closeButton, "LEFT", -4, 0)
+helpButton:Hide()
+frame.helpButton = helpButton
+
+local NO_HELP_BUTTON = { starter = true, results = true }
+local CANDLES_X, CANDLES_X_WIDE = -92, -118
+
+-- The right end of the title bar, right to left: close, "?" (when Help exists), Menu (battle only), then the Candles.
+local function layoutTitleRight(name, helpOn)
+  helpButton:SetShown(helpOn)
+  menuButton:ClearAllPoints()
+  menuButton:SetPoint("RIGHT", helpOn and helpButton or closeButton, "LEFT", -4, 0)
+  menuButton:SetShown(name == "battle")
+  frame.candles:ClearAllPoints()
+  frame.candles:SetPoint("RIGHT", (helpOn and name == "battle") and CANDLES_X_WIDE or CANDLES_X, 1)
+end
+
 function UI.SetStatus(text)
   frame.status:SetText(text or "")
 end
@@ -527,7 +561,7 @@ local NAV_ITEMS = {
   { key = "recruit", label = "Recruit", width = 60, tip = "Spend Candles on a recruit draw or in the shop, and Commendations at the Quartermaster." },
   { key = "book", label = "Book", width = 54, tip = "Every creature in the game, with what you own and what you have met so far." },
   { key = "bounties", label = "Bounties", width = 64, tip = "See this week's wanted posters and your Feats." },
-  { key = "settings", label = "Settings", width = 60, tip = "Sound, animation, move time and combat behaviour." },
+  { key = "settings", label = "Settings", width = 60, tip = "Sound, animation and combat behaviour." },
 }
 
 do
@@ -662,7 +696,7 @@ local function enter(name, ...)
 
   local showNav = NAV_SCREENS[name] and true or false
   nav:SetShown(showNav)
-  menuButton:SetShown(name == "battle")
+  layoutTitleRight(name, available("help") and not NO_HELP_BUTTON[name])
   if showNav then
     local key = navKey(name)
     for k, b in pairs(nav.buttons) do b:SetSelected(k == key) end
@@ -731,6 +765,151 @@ function UI.Open(quiet)
   UI.quietShow = nil
 end
 
+---------------------------------------------------------------------------------------------------
+-- Overlays: Esc closes the top panel first
+---------------------------------------------------------------------------------------------------
+-- A panel over a screen (the Ledger, a picker, the Release panel, a Confirm) registers itself with
+--   UI.PushOverlay(close, panel)   close(): closes it the way its own close button does; panel: its frame
+-- and is on the overlay stack while it is visible: the panel's OnShow puts it on top and its OnHide takes it off, so
+-- registering once (when the panel is made) covers every way it opens and closes. Without a panel, the entry stays until
+-- UI.PopOverlay(close) or until Esc uses it. UI.PopOverlay(close or panel) takes an entry off.
+-- Esc with a panel up closes the top panel and the window stays; with none, Esc closes the window as before.
+--
+-- No frame takes the keyboard: with "Stay open" the window stays up in combat, and a keyboard frame could swallow keys.
+-- Instead, while a panel is up, the window's entry in UISpecialFrames is swapped for an invisible named catcher
+-- frame. The client's Esc hides every shown frame in that list; the catcher's OnHide closes the top panel, then shows the
+-- catcher again if another panel is still up, or swaps the window's entry back. The swap rewrites the value in its slot
+-- and never inserts or removes, because it can happen while the client is walking that table.
+
+local WINDOW_NAME, CATCHER_NAME = "PuzzlesPeonsFrame", "PuzzlesPeonsOverlayCatcher"
+local overlays = {}      -- { close = fn, panel = frame or nil }, the top one last
+local catcher = CreateFrame("Frame", CATCHER_NAME, UIParent)
+catcher:Hide()
+local catcherQuiet = false   -- true while the overlay code shows or hides the catcher itself (not an Esc)
+
+local function swapEscEntry(useCatcher)
+  local list = UISpecialFrames
+  if type(list) ~= "table" then return end
+  local want = useCatcher and CATCHER_NAME or WINDOW_NAME
+  local other = useCatcher and WINDOW_NAME or CATCHER_NAME
+  local slot
+  for k, v in pairs(list) do
+    if v == want then return end
+    if v == other then slot = k end
+  end
+  if slot ~= nil then list[slot] = want end
+end
+
+local function live(e)
+  return e.panel == nil or (e.panel:IsVisible() and true or false)
+end
+
+local function topOverlay()
+  for i = #overlays, 1, -1 do
+    if live(overlays[i]) then return overlays[i], i end
+  end
+  return nil
+end
+
+local function dropOverlay(key)
+  for i = #overlays, 1, -1 do
+    local e = overlays[i]
+    if e.close == key or (e.panel ~= nil and e.panel == key) then table.remove(overlays, i) end
+  end
+end
+
+-- Puts the catcher in or out to match the stack. Entries whose panel is hidden are dropped here too, in case a hook missed
+-- one. A registered panel keeps its close function while hidden, so its next OnShow puts it back on top.
+local function syncOverlays()
+  for i = #overlays, 1, -1 do
+    local p = overlays[i].panel
+    if p ~= nil and not p:IsShown() then table.remove(overlays, i) end
+  end
+  local on = frame:IsShown() and topOverlay() ~= nil
+  swapEscEntry(on)
+  if on ~= (catcher:IsShown() and true or false) then
+    catcherQuiet = true
+    if on then catcher:Show() else catcher:Hide() end
+    catcherQuiet = false
+  end
+end
+
+catcher:SetScript("OnHide", function(self)
+  -- Only an explicit Hide is an Esc. UIParent hiding (Alt+Z, a cinematic) also fires OnHide, with the catcher still shown.
+  if catcherQuiet or self:IsShown() then return end
+  -- Esc. The entry leaves the stack before its close runs, so every Esc makes progress even if a close misbehaves.
+  local e, i = topOverlay()
+  if e then
+    table.remove(overlays, i)
+    W.Safe(e.close)
+  end
+  syncOverlays()
+end)
+
+local function onPanelShown(panel)
+  local close = panel.ppOverlayClose
+  if not close then return end
+  dropOverlay(panel)
+  overlays[#overlays + 1] = { close = close, panel = panel }
+  syncOverlays()
+end
+
+local function onPanelHidden(panel)
+  dropOverlay(panel)
+  syncOverlays()
+end
+
+function UI.PushOverlay(close, panel)
+  if type(close) ~= "function" then return end
+  if panel ~= nil and type(panel) == "table" and panel.IsVisible then
+    panel.ppOverlayClose = close
+    if not panel.ppOverlayHooked and panel.HookScript then
+      panel.ppOverlayHooked = true
+      panel:HookScript("OnShow", onPanelShown)
+      panel:HookScript("OnHide", onPanelHidden)
+    end
+    if panel:IsVisible() then onPanelShown(panel) else onPanelHidden(panel) end
+    return
+  end
+  dropOverlay(close)
+  overlays[#overlays + 1] = { close = close }
+  syncOverlays()
+end
+
+function UI.PopOverlay(key)
+  if key == nil then return end
+  if type(key) == "table" then key.ppOverlayClose = nil end
+  dropOverlay(key)
+  syncOverlays()
+end
+
+-- Closes every panel on the stack, top first, as repeated Esc presses would (the "?" button, 1.0).
+function UI.CloseOverlays()
+  for _ = 1, 32 do
+    local top = topOverlay()
+    if not top then break end
+    W.Safe(top.close)
+    if topOverlay() == top then dropOverlay(top.close) end
+  end
+  syncOverlays()
+end
+
+-- How many panels Esc would close before the window (QA and /pp check).
+function UI.OverlayDepth()
+  local n = 0
+  for _, e in ipairs(overlays) do if live(e) then n = n + 1 end end
+  return n
+end
+
+-- Is the window reachable by Esc: its own entry, or the catcher's while a panel is up (/pp check).
+function UI.EscListed()
+  if type(UISpecialFrames) ~= "table" then return false end
+  for _, v in pairs(UISpecialFrames) do
+    if v == WINDOW_NAME or (v == CATCHER_NAME and catcher:IsShown()) then return true end
+  end
+  return false
+end
+
 function UI.Close()
   if frame:IsShown() then frame:Hide() end
 end
@@ -769,6 +948,7 @@ frame:SetScript("OnShow", function()
   else
     UI.Show(UI.Route())
   end
+  syncOverlays()
 end)
 
 frame:SetScript("OnHide", function()
@@ -785,4 +965,6 @@ frame:SetScript("OnHide", function()
   -- Hidden by combat: the player is busy, and a click sound for something they did not do is noise.
   if ns.Toasts then ns.Toasts.WindowClosed() end
   if UI.hideReason ~= "combat" then W.Sound("close") end
+  -- The panels' own OnHide took them off the stack; the window's Esc entry comes back.
+  syncOverlays()
 end)

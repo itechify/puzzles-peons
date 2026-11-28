@@ -16,10 +16,28 @@ T.test("migrate(nil) and garbage give a fresh current db with default settings",
   local db = Save.migrate(nil)
   T.eq(db.version, Save.CURRENT)
   local junk = Save.migrate({ settings = "x", profile = 7, run = "y", lastResult = 3 })
-  T.eq(junk.settings.moveTime, "standard")
+  T.eq(junk.settings.anim, "full")
+  T.eq(junk.settings.moveTime, nil)
   T.eq(junk.run, nil)
   T.eq(junk.lastResult, nil)
   T.eq(type(junk.profile.collection), "table")
+end)
+
+T.test("#118: the repair drops an old settings.moveTime, keeps the version and is idempotent", function()
+  for _, old in ipairs({ "relaxed", "standard", "brisk", "junk", 8 }) do
+    local db = Save.migrate({ version = Save.CURRENT, settings = { moveTime = old, anim = "reduced", sound = false } })
+    T.eq(db.version, Save.CURRENT)
+    T.eq(db.settings.moveTime, nil, "dropped: " .. tostring(old))
+    T.eq(db.settings.anim, "reduced", "the other settings stay")
+    T.eq(db.settings.sound, false)
+    local again = Save.migrate(Util.deepCopy(db))
+    T.eq(again, db, "a second repair changes nothing")
+  end
+  T.eq(Save.DEFAULT_SETTINGS.moveTime, nil)
+  -- An older save (v12) goes through its migrations and loses the field the same way.
+  local old = Save.migrate({ version = 12, settings = { moveTime = "brisk" } })
+  T.eq(old.version, Save.CURRENT)
+  T.eq(old.settings.moveTime, nil)
 end)
 
 T.test("a partial db keeps its data and gains missing fields", function()

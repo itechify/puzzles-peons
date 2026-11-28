@@ -84,7 +84,9 @@ local function picker(host)
     self.team=D.teamTactics().team; self.slot=slot; self.message:Clear(); self.list:ScrollTo(0)
     self:Refresh(); self:Show()
   end
-  f:SetScript("OnClick",function() f:Hide() end); f:Hide(); return f
+  f:SetScript("OnClick",function() f:Hide() end); f:Hide()
+  ns.UI.PushOverlay(function() f:Hide() end, f) -- Esc closes it first (MainFrame's overlay stack)
+  return f
 end
 function ns.TeamTactics.attach(host)
   -- #110: one "Assists" button, under the selected team slot (the armed one, else the slot of the creature in the

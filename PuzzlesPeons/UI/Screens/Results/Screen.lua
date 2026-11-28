@@ -541,6 +541,13 @@ local function create(parent)
     self.timeline:Stop()
     D.game("ackResult")
     self.result = nil
+    -- #120: the win that cleared the chain: Continue opens the finale over Home (UI/Finale.lua). Home's first show asks
+    -- for it too (through the away page's check); asking here as well keeps Continue's promise if that path is skipped.
+    if not again and ns.FinaleUI and ns.FinaleUI.Due() then
+      UI.Show("home")
+      W.Safe(ns.FinaleUI.Check)
+      return
+    end
     if again and res and res.dungeon then
       -- The same dungeon (#64: the same stage) at the same difficulty, and (#82) the same helper when it is still there.
       if D.repickLastHelper then D.repickLastHelper() end
@@ -656,6 +663,9 @@ local function create(parent)
     tl:Stop()
     self.result = res
     local won = res.outcome == "victory"
+    -- #120: after the win that cleared the chain, Continue leads to the finale.
+    local finale = ns.FinaleUI and ns.FinaleUI.Due() or false
+    self.continue:SetTip("Continue", finale and "See how the story ends, then back to the dungeon list." or "Back to the dungeon list.")
 
     local look = BANNER[res.outcome] or BANNER.defeat
     self.title:SetText(look.text)

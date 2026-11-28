@@ -606,16 +606,19 @@ function Tournament.wireVersion(week)
   return Tournament.drawOf(week)
 end
 
--- "S:<version>:<week>:<score>:<extra>": a best score. extra: comma-separated parts, "c<n>" = champion weeks (display only).
-function Tournament.encodeScore(week, score, champ)
+-- "S:<version>:<week>:<score>:<extra>": a best score. extra: comma-separated parts, "c<n>" = champion weeks (display only),
+-- and (#122, when `addon` is given) "v<addon version>", which every build's decoder ignores (Helpers.withTag).
+function Tournament.encodeScore(week, score, champ, addon)
   week, score = whole(week), whole(score)
   if not week or not score or score < 0 or score > Tournament.MAX_SCORE then return nil end
   champ = whole(champ)
   local extra = (champ and champ > 0) and string.format("c%d", math.min(Tournament.CHAMP_MAX, champ)) or ""
+  if ns.Helpers and ns.Helpers.withTag then extra = ns.Helpers.withTag(extra, addon) end
   return string.format("S:%d:%s:%s:%s", Tournament.wireVersion(week), fmtInt(week), fmtInt(score), extra)
 end
 
--- "Q:<version>:<week>": please send your score for this week.
+-- "Q:<version>:<week>": please send your score for this week. It never carries the version tag (#122): every build's
+-- decoder drops a request with anything after its week.
 function Tournament.encodeRequest(week)
   week = whole(week)
   if not week then return nil end
@@ -650,12 +653,25 @@ function Tournament.decode(text)
   return "score", { week = tonumber(week), score = score, champ = champ }
 end
 
--- The message this player sends, or nil with no score this week.
-function Tournament.encodeOwn(p, week)
+-- #122: after Tournament.decode(text): true, and the sender's version tag when it sends one, when the message shows its
+-- sender runs a newer build: a wire version past Tournament.VERSION, or a tag past `mine` (nil: tags are not compared).
+-- A version drop of a lower wire version (an "S:1" about a week from DRAW_FROM on) is an older build, so it says nothing.
+function Tournament.newerSender(text, mine)
+  local H = ns.Helpers
+  if not (H and H.peerVersion) then return false end
+  local wire, tag = H.peerVersion(text)
+  if not wire then return false end
+  if wire > Tournament.VERSION then return true, tag end
+  if tag and mine and H.compareVersions(tag, mine) == 1 then return true, tag end
+  return false
+end
+
+-- The message this player sends, or nil with no score this week. addon: this build's version (#122), optional.
+function Tournament.encodeOwn(p, week, addon)
   local t = type(p) == "table" and p.tournament or nil
   if type(t) ~= "table" or whole(t.week) ~= whole(week) or t.best == nil then return nil end
   if not Tournament.sameDraw(t, week) then return nil end -- #101: repair strips such a score; never send one
-  return Tournament.encodeScore(week, t.best, t.champion)
+  return Tournament.encodeScore(week, t.best, t.champion, addon)
 end
 
 ------------------------------------------------------------------------ repair

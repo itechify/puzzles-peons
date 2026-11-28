@@ -49,8 +49,9 @@ six real orbs at equal weight and never Blight.
   (`Board.lockMax`, `Board.poisonMax` keep the 6 x 5 share of the cells: 12 and 8 on 30 cells, 17 and 11 on 42).
 - **Pick up** any orb with the left mouse button. As the cursor moves, the held orb swaps with every cell it enters, diagonals
   included; moving back swaps back.
-- The **move timer** starts on the first swap, not on pickup, so you can pick up and think. Base time is 6 s (Standard); the
-  Settings choice is Relaxed 8 s, Standard 6 s or Brisk 4.5 s. Leaders, actives, supplies and haste change it, with a floor of 2 s.
+- The **move timer** starts on the first swap, not on pickup, so you can pick up and think. Base time is 6 s for every player,
+  with no setting, so Ranking Tournament and Proving Grounds scores compare fairly (#118). Leaders, awakenings, badges, actives,
+  supplies, haste and fog change it, with a floor of 2 s.
 - The move ends on release or when the timer expires. If the cursor leaves the board the held orb clamps to the nearest edge
   cell. Releasing with no swap cancels the move, so no turn passes.
 - **Resolution:** find matches, clear, gravity, seeded skyfall refill, repeat while new matches form (cascades). A match is a
@@ -272,6 +273,15 @@ wins, and zones and the scored dungeon are not the chain. The welcome-back Candl
 loads, before there is a clock) is stamped with the time of the first login that has one (`Rank.login`), so the Candle
 tooltip no longer says "latest 14d ago" above it.
 
+### What's new in 1.0 (#119, #120)
+
+`Onboarding.AWAY` is `"v1_0"`, so every established save gets the page once more after the update. Since #120 the page
+leads with the release notes: "New in 1.0.0:" and up to six lines (`UI.Data.RELEASE_NOTES_MAX`) from the top entry of
+`Content/Changelog.lua`, then the save's own lines as before. With release notes and no lines of its own, the subtitle
+reads "You have tried everything that is open." `CHANGELOG.md` keeps the long form of the same notes. Six notes cost 90
+px, so a page of twelve rows shrinks them to fit the window: about 31 high in a 660 window, just over the 30 floor
+(`ROW_H_MIN`). A seventh note would need fewer rows or a shorter note line.
+
 ### Assists and team badges (#9, #37)
 
 - Each occupied slot of each saved team can carry one **assist**, another owned creature outside
@@ -309,7 +319,7 @@ tooltip no longer says "latest 14d ago" above it.
   | Vanguard's Badge | S | +1 Skill Boost | Shadowfang Keep |
 
   HP and RCV bonuses apply once to the team's rounded total after leaders, rounded to the nearest
-  integer. They persist through leader swaps, continues and reloads. Move time adds to the setting,
+  integer. They persist through leader swaps, continues and reloads. Move time adds to the 6 s base,
   leaders and active bonuses before the usual minimum of 2 s. Skill Boost shortens starting cooldowns
   by one, with **at least 1 turn left**, matching the awakening rule; it also applies to inherited
   skills and borrowed helpers. It never recharges skills again on a new floor, continue or reload.
@@ -736,6 +746,52 @@ Settings, "Your game", **Start over** wipes every bit of progress after two conf
 Candles, materials, tokens, dungeon progress, medals, contracts, any run and any waiting result (`Game.resetAccount`). The settings
 and the window stay. The Candles bookkeeping also stays (the keys of what was already paid and this week's caps), so starting over
 never pays the same quest, level or boss twice and never refills a week's cap. The starter screen comes next.
+
+## Help, the ending and problems (1.0)
+
+### How to play (#119)
+
+The Help screen holds nine topics, and every number in them comes from the core, so it cannot drift from the rules. The
+"?" in the title bar, `/pp guide`, Settings' How to play row and the starter screen's How to play link open it (before a
+squad is chosen it opens as `starterHelp`, with no nav strip and Back to the squads). Play the tutorial floor again
+calls `Game.replayTutorial`, which starts the tutorial run at once. Show tips again clears the one-time hints but keeps
+drag, helperBorrowed, the pages and the `open_` and `seen_` flags: the `KEEP` list in `UI/Data/Features.lua`. Any new
+tutorial flag that is not a hint goes on that list.
+
+### The ending (#120)
+
+The finale shows once per save, after the chain clears (the shell flag `tutorial.finale`). It has five portraits, the
+team's own: helpers are borrowed for one run, so none of them stands in the picture. "Run again" on the clearing win
+puts it off to the next Continue or the next open. Help's Credits topic opens it again (`ns.FinaleUI.Show`).
+
+### Problem reports and a save that will not load (#121)
+
+`/pp report` opens a selectable report: the version, build, locale, scales, any load error, the last five errors,
+`inputWatch`, the `/pp check` summary and memory. It names no place to send it yet. When the addon catches an error, a
+notice strip shows at the top of the window for 8 s, once per burst of errors; if the window was closed, it shows on the
+next open.
+
+A save that will not load is never replaced. Home shows the error with two buttons: Copy the error (the report) and Start
+a new game, behind a confirm. The new game keeps the old data as `db.brokenSave = { save, error, time }`. `/pp help`
+lists `/pp guide` and `/pp report`.
+
+### Esc and the key binding (#123)
+
+Esc closes the top panel first. `UI.PushOverlay(close, panel)` registers a panel. While any registered panel is visible,
+the window's `UISpecialFrames` slot holds `PuzzlesPeonsOverlayCatcher` instead of the window, so Esc reaches the catcher,
+which closes the top panel; there is no keyboard capture. With a panel up, dying, zoning or losing control closes the top
+panel and leaves the window open, because `CloseAllWindows` runs the same list. `Bindings.xml` adds "Open or close the
+window" under Puzzles & Peons. Settings has How to play, Report a problem and What's new rows.
+
+### A newer version among guildmates (#122)
+
+Helper and score records carry the sender's version. When a message shows its sender runs a newer build, the addon
+prints one chat line a session:
+
+- with the sender's version: "A guildmate runs a newer Puzzles & Peons (1.4.2). Update to see their helpers and scores."
+- from a friend's whisper, "A friend" in place of "A guildmate";
+- with no version to show (an untagged record with a newer wire version or a creature this build lacks): "A guildmate runs
+  a newer Puzzles & Peons. Update to see their helpers and scores."
 
 ## Progression and rewards
 

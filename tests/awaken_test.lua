@@ -201,13 +201,12 @@ end)
 
 T.test("Extend Time: +0.5 s per copy anywhere on the team; the 2 s floor still holds; Awoken Bind removes it", function()
   local run = mkRun({ member("fire", 1, { "extend_time" }), member("fire", 1, { "extend_time", "extend_time" }) })
-  T.eq(Combat.moveTime(run, "standard"), 7.5)
-  T.eq(Combat.moveTime(run, "brisk"), 6)
+  T.eq(Combat.moveTime(run), 7.5)
   run.status.haste = { seconds = 9, turns = 1 }
-  T.eq(Combat.moveTime(run, "standard"), Combat.MIN_MOVE_TIME)
+  T.eq(Combat.moveTime(run), Combat.MIN_MOVE_TIME)
   run.status.haste = nil
   run.status.awokenBind = { turns = 1 }
-  T.eq(Combat.moveTime(run, "standard"), 6)
+  T.eq(Combat.moveTime(run), 6)
 end)
 
 T.test("Skill Boost: every active starts a turn more charged per copy, never below 1", function()

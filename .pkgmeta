@@ -1,0 +1,53 @@
+# DRAFT for the CurseForge / Wago packager (BigWigsMods/packager). Not used yet, and never run against this repo:
+# build a test package before relying on it. scripts/release.sh is the release path until a store is chosen.
+#
+# The addon lives in PuzzlesPeons/, not at the repo root, so the root has no .toc. package-as names the package
+# (the packager needs it when the root has no .toc), and move-folders lifts PuzzlesPeons/PuzzlesPeons up to the
+# package folder. Unconfirmed: that the packager accepts a move onto the package folder itself. If it does not, the
+# fallback is to move the addon files to the repo root.
+#
+# The ignores match tools/install.sh, so the packager's zip holds the files an install copies. Ignore paths are
+# working-copy paths (relative to the repo root, not changed by move-folders). The file patterns are meant to match
+# in every folder, which the packager's docs do not state: compare the package's file list with
+# `tools/install.sh --dry-run` once.
+#
+# Left out until the user decides: license, the store project ids (toc X-Curse-Project-ID, X-Wago-ID),
+# manual-changelog (CHANGELOG.md comes with the 1.0 release) and a @project-version@ token in the toc.
+
+package-as: PuzzlesPeons
+
+move-folders:
+  PuzzlesPeons/PuzzlesPeons: PuzzlesPeons
+
+ignore:
+  # Development folders and files at the repo root.
+  - .gitignore
+  - .impeccable
+  - .pkgmeta
+  - _scratch
+  - assets
+  - docs
+  - scripts
+  - tests
+  - tools
+  - AGENTS.md
+  - NOTES.md
+  - README.md
+  # Inside the addon, as tools/install.sh: source art (the client reads .tga), documents, editor and OS leftovers,
+  # test files.
+  - "*.png"
+  - "*.psd"
+  - "*.xcf"
+  - "*.svg"
+  - "*.kra"
+  - "*.md"
+  - "*.txt"
+  - "*.orig"
+  - "*.rej"
+  - "*.bak"
+  - "*.tmp"
+  - "*~"
+  - Thumbs.db
+  - desktop.ini
+  - "*_test.lua"
+  - "*.spec.lua"

@@ -154,6 +154,7 @@ function ns.TomesUI.create(parent)
   end
 
   f:SetScript("OnClick", function() f:Close() end)
+  ns.UI.PushOverlay(function() f:Close() end, f) -- Esc closes it first (MainFrame's overlay stack)
   f:Hide()
   return f
 end

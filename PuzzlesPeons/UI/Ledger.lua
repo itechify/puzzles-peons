@@ -176,6 +176,7 @@ local function create()
   p:SetScript("OnMouseUp", function() UIL.Click() end)
   f.timeline = W.Timeline(f)
   f:Hide()
+  UI.PushOverlay(function() UIL.Close() end, f) -- Esc closes it first (MainFrame's overlay stack)
   return f
 end
 

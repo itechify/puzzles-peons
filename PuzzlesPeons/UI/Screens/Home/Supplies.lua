@@ -377,6 +377,7 @@ local function createSupplies(f)
 
   shade:SetScript("OnClick", function() f:CloseSupplies() end)
   shade:Hide()
+  UI.PushOverlay(function() f:CloseSupplies() end, shade) -- Esc closes it first (MainFrame's overlay stack)
   return shade
 end
 

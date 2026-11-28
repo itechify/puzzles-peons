@@ -30,7 +30,9 @@ A Puzzle & Dragons–style orb-matching RPG that runs as a native addon inside t
   don't rely on `tostring` of numbers for display (5.3 prints `3.0`). Format with
   `string.format("%d", math.floor(x))` or the `ns.Util.fmt*` helpers.
 - **No accidental globals.** The only globals allowed are `PuzzlesPeonsDB`, `SLASH_PUZZLESPEONS1..n`, the
-  `PuzzlesPeons_*` AddonCompartment functions and named frames that need a global name (for `UISpecialFrames`).
+  `PuzzlesPeons_*` AddonCompartment functions, the key binding's `BINDING_HEADER_PUZZLESPEONS` and
+  `BINDING_NAME_PUZZLESPEONS_TOGGLE` (`PuzzlesPeons/Bindings.xml`) and named frames that need a global name (for
+  `UISpecialFrames`: the window and `PuzzlesPeonsOverlayCatcher`).
 - **Determinism**: all randomness comes from `ns.RNG` objects whose state is saved. Never use `math.random` in Core.
 - **State integrity**: a turn is resolved by a core function in one go. It returns the new state and an
   event log. The state is committed (saved) before any presentation plays. Presentation can be skipped
