@@ -180,19 +180,33 @@ local function watchLines(out)
   local w = data and data.inputWatch and data.inputWatch()
   if not w then
     local raw = rawDb()
-    w = raw and type(raw.inputWatch) == "table" and type(raw.inputWatch.last) == "table" and raw.inputWatch or nil
+    local r = raw and type(raw.inputWatch) == "table" and raw.inputWatch or nil
+    w = r and (type(r.last) == "table" or type(r.healed) == "table") and r or nil
   end
   if not w then
     out[#out + 1] = "Board input: never stuck"
     return
   end
-  local last = w.last
-  out[#out + 1] = string.format("Board input: put back %s time(s), first %s, last %s", num(tonumber(w.count)),
-    stamp(w.first), stamp(last.at))
-  out[#out + 1] = "  " .. oneLine(string.format("%s after %s; action %s; focus %s", tostring(last.what),
-    (last.events ~= nil and last.events ~= "") and tostring(last.events) or "no events", tostring(last.action), tostring(last.focus)))
-  if last.state ~= nil then out[#out + 1] = "  " .. oneLine(last.state) end
-  if last.trail ~= nil and last.trail ~= "" then out[#out + 1] = "  " .. oneLine("shows and hides: " .. tostring(last.trail)) end
+  local function detail(rec)
+    out[#out + 1] = "  " .. oneLine(string.format("%s after %s; action %s; focus %s", tostring(rec.what),
+      (rec.events ~= nil and rec.events ~= "") and tostring(rec.events) or "no events", tostring(rec.action), tostring(rec.focus)))
+    if rec.state ~= nil then out[#out + 1] = "  " .. oneLine(rec.state) end
+    if rec.trail ~= nil and rec.trail ~= "" then out[#out + 1] = "  " .. oneLine("shows and hides: " .. tostring(rec.trail)) end
+  end
+  local last = type(w.last) == "table" and w.last or nil
+  if last then
+    out[#out + 1] = string.format("Board input: put back %s time(s), first %s, last %s", num(tonumber(w.count)),
+      stamp(w.first), stamp(last.at))
+    detail(last)
+  else
+    out[#out + 1] = "Board input: never stuck"
+  end
+  local healed = type(w.healed) == "table" and w.healed or nil
+  if healed then
+    out[#out + 1] = string.format("Battle screen: a stale hiding flag cleared %s time(s), last %s", num(tonumber(w.healCount)),
+      stamp(healed.at))
+    detail(healed)
+  end
 end
 
 local function checkLines(out)

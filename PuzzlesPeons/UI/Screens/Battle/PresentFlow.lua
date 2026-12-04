@@ -354,9 +354,9 @@ function Battle._present(events)
   local s = S
   events = events or {}
   -- #115: a move or skill in view with the hiding flag still on (a stale flag the shell never cleared). Left on, this
-  -- presentation's end would skip its sync and the board would stay busy. A close that commits a move (s.tearing) is
-  -- the screen going away, not a stale flag.
-  if s.hiding and not s.tearing and s.frame:IsVisible() then
+  -- presentation's end would skip its sync and the board would stay busy. Only a player's action presents (a close
+  -- mid-drag commits its move without one), so the screen is not going away here.
+  if s.hiding and s.frame:IsVisible() then
     if BU.markTrail then BU.markTrail("heal at move") end
     if BU.watchNote then BU.watchNote("hiding:present") end
     s.hiding = false

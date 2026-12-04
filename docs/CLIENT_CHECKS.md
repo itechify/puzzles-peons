@@ -41,10 +41,11 @@ animations exist), sounds (only with `sound`), font metrics, and memory. Items b
   If the board ever ignores a press, press it two or three more times and wait a few seconds before closing anything (the input watchdog usually gives
   input back within a press or 2 s; a frame over the board that takes the mouse is only recorded). Then `/pp check` and `/reload`.
   `PuzzlesPeonsDB.inputWatch` names the stuck state (`what`), the view flags (`state`), the last action and event types, and for `noPress` the frame under the cursor.
-- [ ] #115, the stale hiding flag (2026-12-03): play a few runs as usual (combat, Esc, Alt+Z, zoning, the map). Then look at `PuzzlesPeonsDB.inputWatch.last`. A `what` of
-  `hiding:shown`, `hiding:present` or `staleOnHide` means the screen cleared a stale flag itself, and its `trail` lists the screen's last shows and hides
-  (`<GetTime> <what> w<window shown> p<UIParent shown> <hide reason>`). Send that record: it names the client path the emulator cannot reproduce.
-  A `staleOnHide` on every ordinary close would mean the client reports `IsVisible()` true inside OnHide; then the guard in `Battle._onFrameHide` must go.
+- [ ] #115, the stale hiding flag (2026-12-03): play a few runs as usual (combat, Esc, Alt+Z, zoning, the map). Then look at `PuzzlesPeonsDB.inputWatch.healed`.
+  If it is there, the screen cleared a stale flag itself (`hiding:shown`, `hiding:present` or `staleOnHide`), and its `trail` lists the screen's last shows and
+  hides, newest first (`<GetTime> <what> f<frame shown> c<parent shown> w<window shown> p<UIParent shown> <hide reason>`). Send that record: it narrows down
+  the client path the emulator cannot reproduce. A `staleOnHide` on every ordinary close would mean the client reports `IsVisible()` true inside OnHide; then
+  the guard in `Battle._onFrameHide` must go.
 - [ ] `GLOBAL_MOUSE_DOWN` fires in this client, and before or after the pressed frame's OnMouseDown (the emulator fires it first; the watchdog's `noPress` check needs it).
 - [ ] The contract picker draws over the nav and under its confirm dialog, and the wheel scrolls it over its rows. The dungeon list's "N more" tab chevrons rotate correctly and sit above the contract panel and modals.
 

@@ -306,12 +306,15 @@ export class QA {
     this.check(swallowed === '', `no errors inside pcall'd core calls during ${where}: ${swallowed}`);
     const missing = this.w.getMissingGlobals().filter((g) => !(g.name in KNOWN_MISSING_GLOBALS)).map((g) => g.name);
     this.check(missing.length === 0, `no unexpected missing globals during ${where}: ${missing.join(', ')}`);
-    // #115: the battle's input watchdog steps in only when the board is stuck. A record in a scenario that did not set
-    // one up is a false alarm or a real stuck board, and both fail. (watchdog115 sets them up and clears each one.)
+    // #115: the battle's input watchdog steps in only when the board is stuck, and the screen heals a stale hiding flag
+    // (w.healed) only when one was left. A record in a scenario that did not set one up is a false alarm or a real
+    // stuck board, and both fail. (watchdog115 and hiding115 set them up and clear each one.)
     const watch = this.lua1(`local w = type(PuzzlesPeonsDB) == "table" and PuzzlesPeonsDB.inputWatch
-      if type(w) ~= "table" or type(w.last) ~= "table" then return "" end
-      local l = w.last; PuzzlesPeonsDB.inputWatch = nil
-      return tostring(w.count) .. "x " .. tostring(l.what) .. " | " .. tostring(l.state) .. " | " .. tostring(l.action) .. " | " .. tostring(l.events) .. " | " .. tostring(l.focus)`) || '';
+      if type(w) ~= "table" then return "" end
+      local l = type(w.last) == "table" and w.last or w.healed
+      if type(l) ~= "table" then return "" end
+      PuzzlesPeonsDB.inputWatch = nil
+      return tostring(w.count or w.healCount) .. "x " .. tostring(l.what) .. " | " .. tostring(l.state) .. " | " .. tostring(l.action) .. " | " .. tostring(l.events) .. " | " .. tostring(l.focus) .. " | " .. tostring(l.trail)`) || '';
     this.check(watch === '', `the input watchdog never stepped in during ${where}: ${watch}`);
   }
 

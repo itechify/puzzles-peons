@@ -748,11 +748,16 @@ local function finishAll()
   -- #115: what the battle's input watchdog found, if it ever had to give the board its input back.
   local data = ns.UI and ns.UI.Data
   local watch = data and data.inputWatch and data.inputWatch()
-  if watch then
-    local last = watch.last
+  local last = watch and type(watch.last) == "table" and watch.last or nil
+  if last then
     say(string.format("  board input: restored %d time(s), last %s after %s", tonumber(watch.count) or 0,
       tostring(last.what), (last.events ~= nil and last.events ~= "") and last.events or "no events"))
     say("  " .. tostring(last.state))
+  end
+  local healed = watch and type(watch.healed) == "table" and watch.healed or nil
+  if healed then
+    say(string.format("  battle screen: a stale hiding flag cleared %d time(s), last %s", tonumber(watch.healCount) or 0,
+      tostring(healed.what)))
   end
   say(NAME .. ": the full report is saved. It is now safe to /reload or log out.")
   say(NAME .. ": to send this report, type|cffffd100/pp report|r and copy the text.")

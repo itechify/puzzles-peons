@@ -105,7 +105,7 @@ local function recover(staleDrag)
   local s = S
   local v = s.view
   local seq = s.seq
-  -- The window shows, so the screen is not hiding (only Battle.show clears the flag; _presentDone skips its sync while on).
+  -- The window shows, so the screen is not hiding (_presentDone skips its sync while the flag is on).
   if s.hiding and s.frame:IsVisible() then s.hiding = false end
   if seq.running or seq.finishing then
     -- A presentation that will not finish by itself: play the rest instantly (its onDone syncs), or drop it.
@@ -134,16 +134,16 @@ local function note(what, extra)
     events = s.lastEvents or "",
     action = s.lastAction or "",
     since = s.lastPresentAt and string.format("%.1f", now() - s.lastPresentAt) or nil,
-    trail = s.trail and table.concat(s.trail, "; ") or nil,   -- the screen's last shows and hides (Screen.lua)
+    trail = BU.trailText and BU.trailText() or nil,   -- the screen's last shows and hides, newest first (Screen.lua)
   }
   if extra then for k, v in pairs(extra) do rec[k] = v end end
   local data = ns.UI and ns.UI.Data
   if data and data.noteInputWatch then data.noteInputWatch(rec) end
 end
 -- Screen.lua and PresentFlow.lua record the stale hiding flags they clear themselves (hiding:shown, hiding:present,
--- staleOnHide) with the same record.
-BU.watchNote = function(what, extra)
-  if S then pcall(note, what, extra) end
+-- staleOnHide) in the same shape, in their own slot (UI/Data/InputWatch.lua).
+BU.watchNote = function(what)
+  if S then pcall(note, what, { heal = true }) end
 end
 
 local function trip(what, extra, staleDrag)

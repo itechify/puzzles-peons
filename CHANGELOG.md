@@ -4,11 +4,10 @@
 
 ### Fixes
 
-- The board could stop taking moves after the battle screen was hidden and shown again without the addon's own close and
-  reopen ([#115](https://github.com/itechify/puzzles-peons/issues/115)). A report from the game showed it once, after a
-  floor clear. The battle screen now spots this when it shows again, or at your next move, and plays on. What hides the
-  screen that way in the game is still unknown, so the addon also keeps a list of the battle screen's last few shows and
-  hides. If the board ever stops, `/pp report` includes that list.
+- A report from the game ([#115](https://github.com/itechify/puzzles-peons/issues/115)) showed the battle screen still
+  marked as closing while the window was open. Left that way, the next move would never hand the board back. The screen
+  now clears that mark when it shows again or when your next move starts, and records how it got there: the battle
+  screen's last few shows and hides. If the board ever stops, `/pp report` includes that list.
 
 ## 1.0.0 (2026-11-27)
 
