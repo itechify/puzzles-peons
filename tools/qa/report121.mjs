@@ -270,7 +270,6 @@ scenario('runDropped', 'a saved run whose repair throws: the save loads without 
   qa.open();
   qa.check(notice(qa), 'the notice strip says something went wrong');
   qa.check(/could not be read/.test(qa.lua1('return PP_NS.ReportUI.Text()') || ''), '/pp report lists it');
-  qa.w.clearErrors();
 });
 
 scenario('errors', 'caught errors: kept (last five), one notice a session, listed in /pp report', (mk) => {

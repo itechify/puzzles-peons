@@ -733,7 +733,7 @@ Game.initErrors = {}
 
 -- Migrates and repairs db. A run that cannot be resumed is abandoned safely (rewards guarded). A run costs at most
 -- itself: if its repair throws, it is abandoned like any corrupt run, and if even the abandon throws, the run is
--- dropped; it was claimed first, so whatever the abandon paid before it threw is paid once, and there is no result.
+-- dropped; it is cleared (and claimed) first, so whatever the abandon paid before it threw is paid once, and there is no result.
 -- Either error goes to Game.initErrors.
 function Game.init(db)
   Game.initErrors = {}

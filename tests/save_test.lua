@@ -193,7 +193,7 @@ T.test("init abandons a run whose floor is not a whole floor, and a run whose re
   T.eq(#Game.initErrors, 1)
   T.ok(tostring(Game.initErrors[1]):find("could not be read", 1, true) and tostring(Game.initErrors[1]):find("boom", 1, true),
     "the error is kept for the report: " .. tostring(Game.initErrors[1]))
-  -- And if even the abandon throws (the run is too broken to pay out), the run is dropped with no rewards.
+  -- And if even the abandon throws (the run is too broken to pay out), the run is dropped; it is cleared and claimed first, so it pays at most once.
   local d2 = Game.init(nil)
   Game.chooseStarter(d2, "kobold"); T.openStages(d2.profile)
   Game.startRun(d2, "elwynn", 4)
