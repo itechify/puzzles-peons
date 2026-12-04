@@ -8,6 +8,9 @@
   marked as closing while the window was open. Left that way, the next move could leave the board stuck for a couple of
   seconds. The screen now clears that mark when it shows again or when your next move starts, and records how it got
   there: the battle screen's last few shows and hides. If the board ever stops, `/pp report` includes that list.
+- A damaged run in progress no longer stops your whole save from loading
+  ([#130](https://github.com/itechify/puzzles-peons/issues/130)). Only that run is lost, as with any other run the
+  addon cannot read.
 
 ## 1.0.0 (2026-11-27)
 

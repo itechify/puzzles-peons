@@ -551,7 +551,10 @@ function Run.validate(run)
   local stage = ns.Stages.ofRun(run)
   if not stage then return false, "stage" end
   local floors = stage.floors
-  if type(run.floor) ~= "number" or run.floor < 1 or run.floor > #floors then return false, "floor" end
+  -- A whole floor of this stage (1.5, NaN and the infinities index no floor and used to throw further down).
+  if type(run.floor) ~= "number" or run.floor ~= floor(run.floor) or run.floor < 1 or run.floor > #floors then
+    return false, "floor"
+  end
   if type(run.rng) ~= "number" then return false, "rng" end
   -- A downed run (the team fell and a continue is on offer, Game.continueRun) waits at 0 HP.
   if run.downed ~= nil and (run.downed ~= true or run.hp ~= 0) then run.downed = nil end

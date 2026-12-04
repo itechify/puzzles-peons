@@ -4,7 +4,7 @@
 //   notice       Home after a caught error: the status line names /pp report
 //   report       /pp report: the panel over Home, scrolled to the top
 //   report-end   the same, wheeled to the end (five errors make it taller than its box)
-//   broken       Home for a save that will not load (a mid-run save with run.floor = 1.5): the problem panel
+//   broken       Home for a save that will not load (saved data that is not a table): the problem panel
 //   broken-report  "Copy the error" over it
 //   broken-confirm "Start a new game"'s question
 //   after        the starter screen once the new game has begun
@@ -52,11 +52,9 @@ try {
     await shot('report-end');
     await h.lua('PP_NS.ReportUI.Hide(); return 1');
   }
-  // A real mid-run save, corrupted, written out by /reload and read back.
-  await h.lua(`do local k = "elwynn"; local d = PP_NS.db.profile.dungeons; d[k] = d[k] or { clears = 0 }; PP_NS.Stages.markCleared(d[k], k) end
-    PP_NS.db.profile.tutorial.drag = true
-    PP_NS.Game.startRun(PP_NS.db, "elwynn", 4242)
-    PP_NS.db.run.floor = 1.5
+  // Saved data that is not a table, written out by /reload and read back. (A mid-run save with run.floor = 1.5 used to
+  // fail here; the core now abandons only that run, and repairs whatever else a real save can get wrong.)
+  await h.lua(`PuzzlesPeonsDB = "not a save"
     return 1`);
   await h.evaluate('T.w().reload(); true');
   await h.sleep(500);

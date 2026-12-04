@@ -147,6 +147,48 @@ T.test("init abandons a corrupt run safely and records why", function()
   T.eq(ok.run, copy)
 end)
 
+-- A run the repair cannot read must cost the run, never the whole save: Game.init abandons it like any other corrupt run.
+-- (A save with run.floor = 1.5 used to throw inside the repair, so the profile would not load at all.)
+T.test("init abandons a run whose floor is not a whole floor, and a run whose repair throws", function()
+  for _, bad in ipairs({ 1.5, 0 / 0, 1 / 0, -1 / 0 }) do
+    local d = Game.init(nil)
+    Game.chooseStarter(d, "peon"); T.openStages(d.profile)
+    Game.startRun(d, "elwynn", 4)
+    d.run.earned.xp = 40
+    d.run.floor = bad
+    local ok, err = pcall(Game.init, d)
+    T.ok(ok, "init does not throw on floor " .. tostring(bad) .. ": " .. tostring(err))
+    T.eq(d.run, nil, "the run is gone (floor " .. tostring(bad) .. ")")
+    T.eq(d.lastResult and d.lastResult.corrupt, true, "recorded as corrupt (floor " .. tostring(bad) .. ")")
+    T.eq(d.profile.starter, "peon", "the profile stays")
+  end
+  -- Whatever else in a run makes the repair itself throw: the run is abandoned, the profile loads.
+  local d = Game.init(nil)
+  Game.chooseStarter(d, "kobold"); T.openStages(d.profile)
+  Game.startRun(d, "elwynn", 4)
+  local realValidate = ns.Run.validate
+  ns.Run.validate = function() error("boom") end
+  local ok, err = pcall(Game.init, d)
+  ns.Run.validate = realValidate
+  T.ok(ok, "init does not throw when the run's repair does: " .. tostring(err))
+  T.eq(d.run, nil)
+  T.eq(d.lastResult and d.lastResult.corrupt, true)
+  -- And if even the abandon throws (the run is too broken to pay out), the run is dropped with no rewards.
+  local d2 = Game.init(nil)
+  Game.chooseStarter(d2, "kobold"); T.openStages(d2.profile)
+  Game.startRun(d2, "elwynn", 4)
+  local gold = d2.profile.gold
+  -- The abandon reads run.earned: this one throws on any read.
+  d2.run.earned = setmetatable({}, { __index = function() error("unreadable") end })
+  ns.Run.validate = function() error("boom") end
+  local ok2, err2 = pcall(Game.init, d2)
+  ns.Run.validate = realValidate
+  T.ok(ok2, "init does not throw when the abandon does: " .. tostring(err2))
+  T.eq(d2.run, nil)
+  T.eq(d2.profile.starter, "kobold")
+  T.eq(d2.profile.gold, gold, "no rewards from a run that could not be paid out")
+end)
+
 -- A db as the v1 build (HEAD before Revision 1) saved it, mid-run: no pity anywhere, no helper flag,
 -- the Kobold Tunneler still Nature, the Human Peasant still on "More Work?" (an active this build
 -- no longer has), a Mine Skeleton (retired) in the team and a Black Whelp in slot 5.

@@ -727,15 +727,18 @@ end
 
 ------------------------------------------------------------------------ API
 
--- Migrates and repairs db. A run that cannot be resumed is abandoned safely (rewards guarded).
+-- Migrates and repairs db. A run that cannot be resumed is abandoned safely (rewards guarded). A run costs at most
+-- itself: if its repair throws, it is abandoned like any corrupt run, and if even the abandon throws, it is dropped
+-- with no rewards, so the profile still loads.
 function Game.init(db)
   db = ns.Save.migrate(db)
   if db.run ~= nil then
-    local ok = ns.Run.validate(db.run)
+    local readable, ok = pcall(ns.Run.validate, db.run)
+    ok = readable and ok
     if ok and db.profile.claimed[db.run.id] then ok = false end
     if not ok then
       local events = {}
-      finishRun(db, "abandoned", events, { corrupt = true })
+      pcall(finishRun, db, "abandoned", events, { corrupt = true })
       db.run = nil
     else
       -- A run saved by a build without the book: its current floor counts as met.

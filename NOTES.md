@@ -146,7 +146,7 @@ Open (1.0), the user's calls:
 #55 (2026-11-22): the Candle draw is Gizzik's Prize-o-Matic, a crank machine with a capsule show (art by `tools/art/make_prize.py`). Its five new
 sounds have not been heard; see `docs/CLIENT_CHECKS.md`.
 
-Measured on this tree (2026-12-03): `bash scripts/test.sh` passes 1058 Lua tests; `node --test tools/emulator/test/` passes 32; `tools/qa/scenarios.mjs` holds 141
+Measured on this tree (2026-12-03): `bash scripts/test.sh` passes 1059 Lua tests; `node --test tools/emulator/test/` passes 32; `tools/qa/scenarios.mjs` holds 141
 scenarios (`grep -c "^scenario(" tools/qa/scenarios.mjs`); `tools/qa/shots_all.sh` runs 55 sets (the later waves' sets run alone). Recount these when you change them; do not trust this paragraph.
 The integrated review of the wave is `docs/research/critiques/2026-11-21-pad-parity-integration.md` (its fixes are #52).
 
@@ -251,7 +251,8 @@ Not done from the audit: a filter for the contract picker, Heroic results' "x1.5
   parent's own shown flags (a hide of the frame itself or of something above it), window and UIParent shown, hide reason. `/pp report` prints
   both slots. Scenario `hiding115`. A heal's trail narrows the path down; it may not name the caller.
 - Save size (#122, `tools/qa/sv_size.lua`, the economy model 45x1): a model player who releases spares saves 42.4 KB at 10 h, 47.5 KB at 20 h and 50.8 KB at 45 h (88 to 91 creatures). One who never releases saves 72.0, 96.1 and 135.4 KB (262, 373 and 585 creatures), and would pass 1,000 creatures at about 95 h (extrapolated).
-- #121: a non-integer `run.floor` throws at `Core/TempleDepths.lua:12` (the report test relies on that corruption). `db.brokenSave` is never pruned, and a second broken save nests inside the first. `W.Safe` uses `pcall`, so the report has the error messages but no stack lines.
+- #121: `db.brokenSave` is never pruned, and a second broken save nests inside the first. `W.Safe` uses `pcall`, so the report has the error messages but no stack lines.
+- #130 (2026-12-03): a run costs at most itself. `Run.validate` refuses a floor that is not a whole floor of its stage (1.5 used to throw at `Core/TempleDepths.lua:12` and stop the whole save loading), `Game.init` abandons a run whose repair throws, and drops it with no rewards if the abandon throws too. Every profile-level corruption tried (collection, teams, dungeons, claimed, version, gold, tutorial, rank as strings or numbers) is repaired, so `tools/qa/report121.mjs` plants its unreadable save with an in-memory patch (`UNREADABLE`, a marker field that makes `Save.migrate` throw) and `shots_report.mjs` uses saved data that is not a table.
 - Battle status chips share one row with the HP bar; with many statuses the bar narrows (a second row needs the board moved).
 - The Blackfathom and Gnomeregan models, HD humanoids and family sounds are unchecked in the client (`docs/CLIENT_CHECKS.md`, "Visuals and models" and "Sound").
 

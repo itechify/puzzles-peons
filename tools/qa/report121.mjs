@@ -2,8 +2,10 @@
 // In the spirit of oldsaves.mjs: a real save is written by the addon itself (PLAYER_LOGOUT -> SavedVariables text),
 // deliberately corrupted, and loaded again. The saved data must never be lost: it is compared, serialized with sorted
 // keys, at every step.
-//  - floor:  a mid-run save whose run.floor is 1.5 (the core cannot load it today: TempleDepths reads a floor spec that
-//            is not there). The load fails and changes nothing; /pp check and a caught error while broken add nothing
+//  - floor:  a mid-run save the core throws on. The core repairs or drops everything a real save can get wrong (a run
+//            with run.floor = 1.5 once threw and is now only abandoned), so the error is planted: an in-memory patch
+//            (UNREADABLE) makes Save.migrate throw on a marker field the save carries. The addon's files are not
+//            touched. The load fails and changes nothing; /pp check and a caught error while broken add nothing
 //            but the self-check report; a /reload keeps it; Cancel keeps it; "Start a new game" keeps it, exactly, under
 //            db.brokenSave.save (with the error and the time); later /reloads and a new run keep it; a second broken
 //            save and a second start-over keep the first one nested inside.
@@ -14,9 +16,13 @@
 //            closed is announced when it opens), and /pp report lists them. The report box is multi-line and read-only.
 //  - chat:   /pp help lists report and guide; /pp check ends by pointing at /pp report; /pp guide answers.
 // Usage (repo root): node tools/qa/report121.mjs [name ...]   (no names = all). Exit status 1 if any check fails.
-// A precondition guards the floor case: if a later core change makes that save loadable, the test fails loudly
-// instead of passing without testing anything (pick another corruption then).
+// A precondition guards the floor case: if the patch stops applying or the save loads anyway, the test fails loudly
+// instead of passing without testing anything.
 import { QA } from './lib.mjs';
+
+// The planted core error: a save that carries qaUnreadable = true makes Save.migrate throw (QA patch, in memory only).
+const UNREADABLE = ['Core/Save.lua', 'function Save.migrate(db)\n',
+  'function Save.migrate(db)\n  if type(db) == "table" and db.qaUnreadable == true then error("QA: a save the core cannot read (planted)") end\n'];
 
 const only = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const results = [];
@@ -68,7 +74,8 @@ const loadError = (qa) => qa.lua1('return PP_NS.loadError');
 const visible = (qa, expr) => qa.lua1(`local f = ${expr}; return f ~= nil and f:IsVisible() or false`) === true;
 const chatSince = (qa, n) => qa.w.chat.slice(n).map((m) => plain(m.text));
 
-// A save the addon wrote mid-run, then corrupted (run.floor = 1.5) and written out again. Returns { text, serial }.
+// A save the addon wrote mid-run, then marked unreadable (qaUnreadable, see UNREADABLE) and written out again.
+// Returns { text, serial }.
 function makeFloorSave() {
   const qa = new QA('maker');
   qa.chooseStarter('kobold');
@@ -77,7 +84,7 @@ function makeFloorSave() {
   const cells = qa.plan();
   if (cells) qa.drag(cells);
   qa.settle();
-  qa.lua1('PuzzlesPeonsDB.run.floor = 1.5; return 1');
+  qa.lua1('PuzzlesPeonsDB.qaUnreadable = true; return 1');
   qa.w.logout();
   const serial = ser(qa, 'PuzzlesPeonsDB');
   qa.harvest('maker');
@@ -126,9 +133,9 @@ function reportFromPanel(qa, mustHave) {
   qa.check(qa.lua1('return PP_NS.ReportUI.IsShown()') === false, 'Close closes the report');
 }
 
-scenario('floor', 'a mid-run save with run.floor = 1.5: kept through a failed load, /reload, Cancel and a new game', (mk) => {
+scenario('floor', 'a mid-run save the core throws on (a planted error): kept through a failed load, /reload, Cancel and a new game', (mk) => {
   const saved = makeFloorSave();
-  const qa = mk('floor', { savedVariables: saved.text });
+  const qa = mk('floor', { savedVariables: saved.text, mutate: [UNREADABLE] });
   const err = loadError(qa);
   // Precondition: this corruption must still fail the load, or the test proves nothing.
   if (!qa.check(typeof err === 'string' && err.length > 0, `precondition: the corrupted save fails to load (load error: ${err})`)) return;
@@ -200,7 +207,7 @@ scenario('floor', 'a mid-run save with run.floor = 1.5: kept through a failed lo
   qa.check(report.includes('Kept broken save:'), 'the report mentions the kept save');
 
   // Broken again, and a second start-over: the first old save is nested inside the second.
-  qa.lua1('PuzzlesPeonsDB.run.floor = 1.5; return 1');
+  qa.lua1('PuzzlesPeonsDB.qaUnreadable = true; return 1');
   qa.reload();
   const err2 = loadError(qa);
   qa.check(typeof err2 === 'string', 'the second corrupted save fails to load too');
