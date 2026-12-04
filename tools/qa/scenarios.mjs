@@ -13035,13 +13035,14 @@ scenario('watchdog115', '#115: the input watchdog recovers each stuck board stat
     clear();
     moveTakes(qa, 'overlay gone: then a move');
   }
-  // The screen's hiding flag left on while the window shows: a move's presentation never syncs. Put back after about 2 s.
+  // The screen's hiding flag left on while the window shows, with no press: put back after about 2 s. (A move clears a
+  // stale flag as it starts, so the timer is for a board left alone; scenario hiding115 covers the rest.)
   if (qa.runExists()) {
-    qa.lua1(`${S115}.hiding = true return 1`);
-    const t0 = turnOf(qa);
-    qa.drag(qa.plan());
-    qa.advance(3000);
-    qa.check(turnOf(qa) === t0 + 1 && record() === 'hiding' && qa.lua1(`local S = ${S115}; return not S.hiding and not S.busy and S.view.inputEnabled`) === true,
+    qa.lua1(`${S115}.hiding = true; PP_NS.BattleUI.watchWake() return 1`);
+    qa.advance(1500);
+    qa.check(qa.lua1(`return ${S115}.hiding`) === true && record() === 'none', 'hiding stuck: nothing happens before 2 s');
+    qa.advance(1000);
+    qa.check(record() === 'hiding' && qa.lua1(`local S = ${S115}; return not S.hiding and not S.busy and S.view.inputEnabled`) === true,
       `hiding stuck: recorded and put back (${record()})`);
     qa.settle(); clear();
     moveTakes(qa, 'hiding stuck: then a move');
@@ -13088,6 +13089,83 @@ scenario('watchdog115', '#115: the input watchdog recovers each stuck board stat
   }
   qa.check(qa.lua1('return PuzzlesPeonsDB.inputWatch == nil') === true, 'no record left behind');
   if (qa.runExists()) qa.checkIdle('battle idle after the watchdog checks (its ticker sleeps)');
+});
+
+// #115, the client's record (2026-11-28): "hiding" after a floor-clearing move, with the window up. The battle frame's own
+// OnHide sets the screen's hiding flag and only Battle.show clears it, so a hide and show of the frame (or a parent) that
+// does not go through the shell left it on, and the next move's presentation never synced: a dead board until the
+// watchdog's 2 s. Which client path does that is not known (every shell path is clean here, in any OnShow/OnHide order),
+// so these set it up directly: the flag is cleared as soon as it is found, each with its own record and the trail of
+// shows and hides that led there.
+scenario('hiding115', "#115: a hide and show of the battle frame that skips the shell, mid-move and idle, an OnHide that comes while the frame shows, and a stale flag at the next move: each is cleared at once, recorded with its trail, and the next move ends idle with no watchdog", (ctx) => {
+  const qa = ctx.make({ seed: 1151 });
+  helperRun(qa);
+  const rec = () => qa.lua1('local w = PuzzlesPeonsDB.inputWatch; return w and w.last and w.last.what or "none"');
+  const trail = () => qa.lua1('local w = PuzzlesPeonsDB.inputWatch; return w and w.last and w.last.trail or ""') || '';
+  const clear = () => qa.lua1('PuzzlesPeonsDB.inputWatch = nil return 1');
+  const flag = () => qa.lua1(`local S = ${S115}; return (S.hiding and "H" or "-") .. (S.frame:IsVisible() and "V" or "-")`);
+  // The next move plays through and ends idle well inside the watchdog's 2 s grace after its presentation.
+  const moveEndsIdle = (what) => {
+    const t0 = turnOf(qa);
+    qa.drag(qa.plan());
+    qa.check(turnOf(qa) === t0 + 1, `${what}: the next move reaches the core`);
+    const waited = qa.settle();
+    qa.check(waited < 15000 && qa.lua1(`local S = ${S115}; return not S.hiding and not S.busy and S.view.inputEnabled`) === true,
+      `${what}: the next move ends idle (${flag()}, ${waited} ms)`);
+    qa.check(rec() === 'none', `${what}: the watchdog never stepped in (${rec()})`);
+  };
+  const bounces = {
+    'the battle frame': `local f = ${S115}.frame; f:Hide(); f:Show()`,
+    'its parent': `local p = ${S115}.frame:GetParent(); p:Hide(); p:Show()`,
+  };
+  for (const [where, lua] of Object.entries(bounces)) {
+    for (const when of ['mid-move', 'idle']) {
+      if (!qa.runExists()) break;
+      const what = `${where} hidden and shown ${when}`;
+      if (when === 'mid-move') { qa.drag(qa.plan()); qa.advance(150); qa.check(qa.lua1(`return ${S115}.busy`) === true, `${what}: a move is playing`); }
+      qa.lua1(lua + ' return 1');
+      qa.advance(50);
+      qa.check(flag() === '-V', `${what}: the flag is off a frame later (${flag()})`);
+      qa.check(rec() === 'hiding:shown', `${what}: recorded as hiding:shown (${rec()})`);
+      const t = trail();
+      qa.check(/onHide/.test(t) && /onShow/.test(t) && /heal/.test(t), `${what}: the record's trail has the OnHide, the OnShow and the heal (${t})`);
+      qa.settle(); clear();
+      moveEndsIdle(what);
+    }
+  }
+  // An OnHide that arrives while the frame shows (a late one, after the show that should have followed it): ignored.
+  if (qa.runExists()) {
+    qa.lua1(`local f = ${S115}.frame; f:GetScript("OnHide")(f) return 1`);
+    qa.check(flag() === '-V' && rec() === 'staleOnHide', `a late OnHide: no flag, recorded as staleOnHide (${flag()}, ${rec()})`);
+    clear();
+    moveEndsIdle('a late OnHide');
+  }
+  // The flag on with no show or hide at all: the next move clears it as it starts.
+  if (qa.runExists()) {
+    qa.lua1(`${S115}.hiding = true return 1`);
+    const t0 = turnOf(qa);
+    qa.drag(qa.plan());
+    qa.check(turnOf(qa) === t0 + 1 && rec() === 'hiding:present', `a stale flag at a move: the move clears it and is recorded (${rec()})`);
+    const waited = qa.settle();
+    qa.check(waited < 15000 && qa.lua1(`local S = ${S115}; return not S.hiding and not S.busy and S.view.inputEnabled`) === true,
+      `a stale flag at a move: the move ends idle (${flag()}, ${waited} ms)`);
+    clear();
+    moveEndsIdle('after a stale flag');
+  }
+  // The ordinary ways out and back in leave no record: Esc and reopen, a screen switch, a close mid-drag that commits.
+  if (qa.runExists()) {
+    qa.drag(qa.plan()); qa.advance(150);
+    escOut(qa); qa.open(); qa.settle();
+    qa.lua1('PP_NS.UI.Show("team") return 1'); qa.advance(100);
+    qa.lua1('PP_NS.UI.Show("battle") return 1'); qa.settle();
+    const path = qa.plan();
+    qa.drag(path, { stopAfter: Math.min(2, path.length - 1) });
+    escOut(qa); qa.open(); qa.settle();
+    qa.check(rec() === 'none' && flag() === '-V', `ordinary closes and screen switches leave no record (${rec()}, ${flag()})`);
+    qa.w.mouseUp(2, 2); qa.advance(50); qa.settle();
+    if (qa.runExists()) moveEndsIdle('after the ordinary closes');
+  }
+  qa.check(qa.lua1('return PuzzlesPeonsDB.inputWatch == nil') === true, 'no record left behind');
 });
 
 // 1.0 (#123): Esc closes one layer at a time. A panel over a screen registers with MainFrame's overlay stack; while one is up

@@ -192,6 +192,7 @@ local function watchLines(out)
   out[#out + 1] = "  " .. oneLine(string.format("%s after %s; action %s; focus %s", tostring(last.what),
     (last.events ~= nil and last.events ~= "") and tostring(last.events) or "no events", tostring(last.action), tostring(last.focus)))
   if last.state ~= nil then out[#out + 1] = "  " .. oneLine(last.state) end
+  if last.trail ~= nil and last.trail ~= "" then out[#out + 1] = "  " .. oneLine("shows and hides: " .. tostring(last.trail)) end
 end
 
 local function checkLines(out)

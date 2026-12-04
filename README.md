@@ -123,8 +123,9 @@ the table in `PuzzlesPeonsDB.brokenSave.save` back over `PuzzlesPeonsDB`. Keep a
   Lua. Models, sounds, text fit and the feel of the drag may still be off in the client. [`docs/CLIENT_CHECKS.md`](docs/CLIENT_CHECKS.md) lists
   what to look at.
 - [#115](https://github.com/itechify/puzzles-peons/issues/115): once in the client, the board stopped taking input after
-  a helper's active skill. Closing and reopening the window fixed it. The addon now tries to recover by itself and
-  records what happened; if you see it, send `/pp report`.
+  a helper's active skill. Closing and reopening the window fixed it. A later report traced one case to the battle screen
+  being hidden and shown again without the addon's own close and reopen, and the addon now recovers from that at once.
+  It still tries to recover from any other cause by itself and records what happened; if you see it, send `/pp report`.
 
 ## License
 
