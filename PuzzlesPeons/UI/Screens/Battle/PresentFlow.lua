@@ -353,6 +353,14 @@ end
 function Battle._present(events)
   local s = S
   events = events or {}
+  -- #115: a move or skill in view with the hiding flag still on (a stale flag the shell never cleared). Left on, this
+  -- presentation's end would skip its sync and the board would stay busy. Only a player's action presents (a close
+  -- mid-drag commits its move without one), so the screen is not going away here.
+  if s.hiding and s.frame:IsVisible() then
+    if BU.markTrail then BU.markTrail("heal at move") end
+    if BU.watchNote then BU.watchNote("hiding:present") end
+    s.hiding = false
+  end
   -- The input watchdog's record names the last log played (#115): its event types, in order, at most 16.
   local types = {}
   for k = 1, math.min(#events, 16) do types[k] = tostring(events[k].type) end

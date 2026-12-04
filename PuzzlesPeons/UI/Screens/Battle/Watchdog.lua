@@ -16,7 +16,9 @@ local ADDON, ns = ...
 --   noPress   two presses in a row over the board, with the battle idle, that the board never received
 --             (the record names the frame under the cursor; record only: a sync cannot move a frame that takes the mouse)
 --   hiding    the screen's hiding flag left on while the window shows (only Battle.show clears it, and a presentation's
---             end does not sync while it is on)
+--             end does not sync while it is on). Since the client's record of 2026-11-28 the screen clears a stale flag
+--             itself, a frame after the frame shows again (hiding:shown) or as the next move starts (hiding:present),
+--             and ignores an OnHide that comes while the frame shows (staleOnHide). This timer catches whatever is left.
 --   fallback  two pickups in a row that the view dropped at once because IsMouseButtonDown said the button was up
 --             while the board had just been pressed; the view then trusts OnMouseUp alone (view.noFallback)
 -- The ticker runs on a frame of its own, so a stuck view or sequencer cannot stop it, and only while there is something
@@ -103,7 +105,7 @@ local function recover(staleDrag)
   local s = S
   local v = s.view
   local seq = s.seq
-  -- The window shows, so the screen is not hiding (only Battle.show clears the flag; _presentDone skips its sync while on).
+  -- The window shows, so the screen is not hiding (_presentDone skips its sync while the flag is on).
   if s.hiding and s.frame:IsVisible() then s.hiding = false end
   if seq.running or seq.finishing then
     -- A presentation that will not finish by itself: play the rest instantly (its onDone syncs), or drop it.
@@ -132,10 +134,16 @@ local function note(what, extra)
     events = s.lastEvents or "",
     action = s.lastAction or "",
     since = s.lastPresentAt and string.format("%.1f", now() - s.lastPresentAt) or nil,
+    trail = BU.trailText and BU.trailText() or nil,   -- the screen's last shows and hides, newest first (Screen.lua)
   }
   if extra then for k, v in pairs(extra) do rec[k] = v end end
   local data = ns.UI and ns.UI.Data
   if data and data.noteInputWatch then data.noteInputWatch(rec) end
+end
+-- Screen.lua and PresentFlow.lua record the stale hiding flags they clear themselves (hiding:shown, hiding:present,
+-- staleOnHide) in the same shape, in their own slot (UI/Data/InputWatch.lua).
+BU.watchNote = function(what)
+  if S then pcall(note, what, { heal = true }) end
 end
 
 local function trip(what, extra, staleDrag)

@@ -41,7 +41,50 @@ function Battle.create(parent)
   if BU.buildWatch then BU.buildWatch(s) end   -- the input watchdog (Battle/Watchdog.lua, #115)
   -- Esc / combat hide the window without a screen switch: the shell calls hide(), but make sure.
   f:SetScript("OnHide", function() Battle._onFrameHide() end)
+  f:SetScript("OnShow", function() Battle._onFrameShow() end)
   return f
+end
+
+------------------------------------------------------------------------ the trail (#115)
+
+-- The last few shows and hides of the screen, for the input watchdog's records: "<GetTime> <what> f<frame shown>
+-- c<its parent shown> w<window shown> p<UIParent shown> <UI.hideReason>". The frame's and its parent's own shown flags
+-- tell a hide of the frame itself from a hide further up. The client once left the hiding flag on with the window up
+-- (2026-11-28) and the path is still unknown; this is the next record's clue. A bounce writes four entries, so 16
+-- keep the last four; /pp report cuts its line from the oldest end.
+local TRAIL = 16
+
+local function bit(f) return (f and f:IsShown()) and "1" or "0" end
+
+local function addMark(what)
+  local s = S
+  if not s then return end
+  local t = s.trail
+  if not t then t = {}; s.trail = t end
+  local f = s.frame
+  local ui = ns.UI and ns.UI.hideReason
+  t[#t + 1] = string.format("%.1f %s f%s c%s w%s p%s %s", GetTime and GetTime() or 0, what, bit(f), bit(f:GetParent()),
+    bit(ns.UI and ns.UI.frame), bit(UIParent), tostring(ui or "-"))
+  if #t > TRAIL then table.remove(t, 1) end
+end
+
+-- A diagnostic: it never stops the show or hide it notes.
+local function mark(what)
+  pcall(addMark, what)
+end
+BU.markTrail = mark
+
+-- The trail as one line, newest first (a report line is cut at its end, so the oldest go first).
+function BU.trailText()
+  local t = S and S.trail
+  if not t or #t == 0 then return nil end
+  local out = {}
+  for i = #t, 1, -1 do out[#out + 1] = t[i] end
+  return table.concat(out, "; ")
+end
+
+local function watchNote(what)
+  if BU.watchNote then BU.watchNote(what) end
 end
 
 ------------------------------------------------------------------------ screen contract
@@ -49,6 +92,7 @@ end
 function Battle.show(frame)
   local s = S
   if not s then return end
+  mark("show")
   s.hiding = false
   s.seq:Clear()
   s.tw:FinishAll()
@@ -91,9 +135,34 @@ function Battle.IsBusy()
 end
 
 function Battle.hide(frame)
+  mark("hide")
   Battle._interrupt()
 end
 
+-- An OnHide that comes while the frame still shows is late (the frame was shown again before it ran): tearing the
+-- screen down then would leave the hiding flag on with the board in view (#115), so it is only recorded.
 function Battle._onFrameHide()
+  local s = S
+  if s and s.frame:IsVisible() then
+    mark("onHide late")
+    watchNote("staleOnHide")
+    return
+  end
+  mark("onHide")
   Battle._interrupt()
+end
+
+-- The frame shows again. The shell's own show (Battle.show) follows in the same call, so look one frame later: a
+-- hiding flag still on with the frame in view means the frame came back without the shell (#115). Do what the shell's
+-- show does: the next move syncs, and with no run left (the hide ended the run's last move) it routes to results a
+-- frame later, as any show does.
+function Battle._onFrameShow()
+  mark("onShow")
+  after(0, function()
+    local s = S
+    if not (s and s.hiding and s.frame:IsVisible()) then return end
+    mark("heal")
+    watchNote("hiding:shown")
+    Battle.show(s.frame)
+  end)
 end

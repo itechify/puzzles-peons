@@ -12967,7 +12967,7 @@ scenario('helperactive115', "#115: a borrowed helper's active (Living Flame) aft
     }
     if (!moveTakes(qa, `round ${round}, the move after the active`)) break;
   }
-  const w115 = qa.lua1('local w = PuzzlesPeonsDB.inputWatch; if not w then return "none" end local l = w.last; return w.count .. " " .. l.what .. " | " .. l.state .. " | " .. l.action .. " | " .. l.events .. " | " .. tostring(l.focus)');
+  const w115 = qa.lua1('local w = PuzzlesPeonsDB.inputWatch; if not w then return "none" end local l = w.last or w.healed; return tostring(w.count or w.healCount) .. " " .. tostring(l.what) .. " | " .. tostring(l.state) .. " | " .. tostring(l.action) .. " | " .. tostring(l.events) .. " | " .. tostring(l.focus)');
   qa.check(w115 === 'none', `the input watchdog never had to step in (${w115})`);
   if (qa.runExists()) qa.checkIdle('battle idle after the helper actives');
 });
@@ -13017,7 +13017,7 @@ scenario('watchdog115', '#115: the input watchdog recovers each stuck board stat
     qa.advance(1000);
     qa.check(qa.lua1(`local S = ${S115}; return not S.busy and S.view.inputEnabled and not S.skip:IsShown()`) === true && record() === 'busy',
       `busy timer: put back after 2 s (${record()})`);
-    const st = qa.lua1('local w = PuzzlesPeonsDB.inputWatch; return w and w.last.state or ""');
+    const st = qa.lua1('local w = PuzzlesPeonsDB.inputWatch; return w and w.last and w.last.state or ""');
     qa.check(/busy=1/.test(st) && /in=0/.test(st), `busy timer: the record keeps the state it found (${st})`);
     clear();
     moveTakes(qa, 'busy timer: then a move');
@@ -13028,20 +13028,21 @@ scenario('watchdog115', '#115: the input watchdog recovers each stuck board stat
       f:SetFrameLevel(S.view.frame:GetFrameLevel() + 60); f:EnableMouse(true); PP_OVERLAY = f return 1`);
     const cell = qa.plan()[0];
     for (let k = 0; k < 2; k++) { const xy = pressAt(cell); qa.advance(300); qa.w.mouseUp(xy[0], xy[1]); qa.advance(100); }
-    const focus = qa.lua1('local w = PuzzlesPeonsDB.inputWatch; return w and w.last.focus or ""') || '';
+    const focus = qa.lua1('local w = PuzzlesPeonsDB.inputWatch; return w and w.last and w.last.focus or ""') || '';
     qa.check(record() === 'noPress', `overlay: two presses the board never got are recorded (${record()})`);
     qa.check(/^Frame 3\d\dx3\d\d$/.test(focus), `overlay: the record names the frame that took them (${focus})`);
     qa.lua1('PP_OVERLAY:Hide() PP_OVERLAY = nil return 1');
     clear();
     moveTakes(qa, 'overlay gone: then a move');
   }
-  // The screen's hiding flag left on while the window shows: a move's presentation never syncs. Put back after about 2 s.
+  // The screen's hiding flag left on while the window shows, with no press: put back after about 2 s. (A move clears a
+  // stale flag as it starts, so the timer is for a board left alone; scenario hiding115 covers the rest.)
   if (qa.runExists()) {
-    qa.lua1(`${S115}.hiding = true return 1`);
-    const t0 = turnOf(qa);
-    qa.drag(qa.plan());
-    qa.advance(3000);
-    qa.check(turnOf(qa) === t0 + 1 && record() === 'hiding' && qa.lua1(`local S = ${S115}; return not S.hiding and not S.busy and S.view.inputEnabled`) === true,
+    qa.lua1(`${S115}.hiding = true; PP_NS.BattleUI.watchWake() return 1`);
+    qa.advance(1500);
+    qa.check(qa.lua1(`return ${S115}.hiding`) === true && record() === 'none', 'hiding stuck: nothing happens before 2 s');
+    qa.advance(1000);
+    qa.check(record() === 'hiding' && qa.lua1(`local S = ${S115}; return not S.hiding and not S.busy and S.view.inputEnabled`) === true,
       `hiding stuck: recorded and put back (${record()})`);
     qa.settle(); clear();
     moveTakes(qa, 'hiding stuck: then a move');
@@ -13077,7 +13078,7 @@ scenario('watchdog115', '#115: the input watchdog recovers each stuck board stat
     qa.lua1(`${S115}.view:SetInputEnabled(false) return 1`);
     const xy = pressAt(qa.plan()[0]);
     release(xy);
-    const rec = qa.lua1('local w = PuzzlesPeonsDB.inputWatch; local l = w.last; return l.what .. "|" .. l.action .. "|" .. l.events .. "|" .. tostring(w.count) .. "|" .. tostring(l.at ~= nil)');
+    const rec = qa.lua1('local w = PuzzlesPeonsDB.inputWatch; local l = w and w.last; if not l then return "no watchdog record" end return l.what .. "|" .. l.action .. "|" .. l.events .. "|" .. tostring(w.count) .. "|" .. tostring(l.at ~= nil)');
     qa.check(/^refused:input\|active 6 helper\|active(,|\|)/.test(rec) && /\|1\|true$/.test(rec), `record: what, the helper's active and its events, the count and the time (${rec})`);
     const chat0 = qa.w.getChat().length;
     qa.w.runSlash('/pp check');
@@ -13088,6 +13089,109 @@ scenario('watchdog115', '#115: the input watchdog recovers each stuck board stat
   }
   qa.check(qa.lua1('return PuzzlesPeonsDB.inputWatch == nil') === true, 'no record left behind');
   if (qa.runExists()) qa.checkIdle('battle idle after the watchdog checks (its ticker sleeps)');
+});
+
+// #115, the client's record (2026-11-28): "hiding" after a floor-clearing move, with the window up. The battle frame's own
+// OnHide sets the screen's hiding flag and only Battle.show cleared it, so a hide and show of the frame (or a parent) that
+// does not go through the shell left it on, and the next move's presentation never synced: a dead board until the
+// watchdog's 2 s. Which client path does that is not known (every shell path is clean here, in any OnShow/OnHide order),
+// so these set it up directly: the flag is cleared as soon as it is found, each in the record's own heal slot
+// (inputWatch.healed) with the trail of shows and hides that led there, newest first.
+scenario('hiding115', "#115: a hide and show of the battle frame or its parent that skips the shell, mid-move and idle, an OnHide that comes while the frame shows, a stale flag at the next move, and a bounce after the run ended: each is cleared at once, recorded in its own slot with its trail, and the next move ends idle with no watchdog; a screen switch or a close mid-drag leaves no record", (ctx) => {
+  const qa = ctx.make({ seed: 1151 });
+  helperRun(qa);
+  const healed = () => qa.lua1('local w = PuzzlesPeonsDB.inputWatch; return w and w.healed and w.healed.what or "none"');
+  const watchdog = () => qa.lua1('local w = PuzzlesPeonsDB.inputWatch; return w and w.last and w.last.what or "none"');
+  const trail = () => qa.lua1('local w = PuzzlesPeonsDB.inputWatch; return w and w.healed and w.healed.trail or ""') || '';
+  const clear = () => qa.lua1('PuzzlesPeonsDB.inputWatch = nil return 1');
+  const resetTrail = () => qa.lua1(`${S115}.trail = nil return 1`);
+  const flag = () => qa.lua1(`local S = ${S115}; return (S.hiding and "H" or "-") .. (S.frame:IsVisible() and "V" or "-")`);
+  // The trail's entries, newest first, without their times: "show f1 c1 w1 p1 -".
+  const entries = () => trail().split('; ').map((e) => e.replace(/^\S+ /, ''));
+  const startsWith = (got, want) => want.every((w, i) => (got[i] || '').startsWith(w));
+  // The next move plays through and ends idle, with no watchdog record and no heal.
+  const moveEndsIdle = (what) => {
+    const t0 = turnOf(qa);
+    qa.drag(qa.plan());
+    qa.check(turnOf(qa) === t0 + 1, `${what}: the next move reaches the core`);
+    const waited = qa.settle();
+    qa.check(waited < 15000 && qa.lua1(`local S = ${S115}; return not S.hiding and not S.busy and S.view.inputEnabled`) === true,
+      `${what}: the next move ends idle (${flag()}, ${waited} ms)`);
+    qa.check(watchdog() === 'none' && healed() === 'none', `${what}: nothing stepped in (${watchdog()}, ${healed()})`);
+  };
+  // [lua, the OnHide entry the trail must show: the frame hid itself (f0 c1) or its parent hid (f1 c0)]
+  const bounces = {
+    'the battle frame': [`local f = ${S115}.frame; f:Hide(); f:Show()`, 'onHide f0 c1'],
+    'its parent': [`local p = ${S115}.frame:GetParent(); p:Hide(); p:Show()`, 'onHide f1 c0'],
+  };
+  for (const [where, [lua, hideEntry]] of Object.entries(bounces)) {
+    for (const when of ['mid-move', 'idle']) {
+      if (!qa.runExists()) break;
+      const what = `${where} hidden and shown ${when}`;
+      if (when === 'mid-move') { qa.drag(qa.plan()); qa.advance(150); qa.check(qa.lua1(`return ${S115}.busy`) === true, `${what}: a move is playing`); }
+      resetTrail();
+      qa.lua1(lua + ' return 1');
+      qa.advance(50);
+      qa.check(flag() === '-V', `${what}: the flag is off a frame later (${flag()})`);
+      qa.check(healed() === 'hiding:shown' && watchdog() === 'none', `${what}: recorded as a heal, hiding:shown (${healed()}, ${watchdog()})`);
+      const got = entries();
+      // The record is written at the heal, before its show.
+      qa.check(startsWith(got, ['heal f1 c1 w1 p1', 'onShow f1 c1', hideEntry]) && got.length === 3,
+        `${what}: the trail is heal, onShow, ${hideEntry} (${got.join(' / ')})`);
+      qa.settle(); clear();
+      moveEndsIdle(what);
+    }
+  }
+  // An OnHide that arrives while the frame shows (a late one, after the show that should have followed it): ignored.
+  if (qa.runExists()) {
+    resetTrail();
+    qa.lua1(`local f = ${S115}.frame; f:GetScript("OnHide")(f) return 1`);
+    const got = entries();
+    qa.check(flag() === '-V' && healed() === 'staleOnHide', `a late OnHide: no flag, recorded as staleOnHide (${flag()}, ${healed()})`);
+    qa.check(got.length === 1 && got[0].startsWith('onHide late f1 c1'), `a late OnHide: the trail has it (${got.join(' / ')})`);
+    clear();
+    moveEndsIdle('a late OnHide');
+  }
+  // The flag on with no show or hide at all: the next move clears it as it starts.
+  if (qa.runExists()) {
+    resetTrail();
+    qa.lua1(`${S115}.hiding = true return 1`);
+    const t0 = turnOf(qa);
+    qa.drag(qa.plan());
+    const got = entries();
+    qa.check(turnOf(qa) === t0 + 1 && healed() === 'hiding:present', `a stale flag at a move: the move clears it and is recorded (${healed()})`);
+    qa.check(got.length === 1 && got[0].startsWith('heal at move f1 c1'), `a stale flag at a move: the trail has it (${got.join(' / ')})`);
+    const waited = qa.settle();
+    qa.check(waited < 15000 && qa.lua1(`local S = ${S115}; return not S.hiding and not S.busy and S.view.inputEnabled`) === true,
+      `a stale flag at a move: the move ends idle (${flag()}, ${waited} ms)`);
+    clear();
+    moveEndsIdle('after a stale flag');
+  }
+  // The ordinary ways out and back in leave no record: Esc and reopen mid-move, a screen switch mid-drag (the shell's
+  // hide runs with the frame still in view), and a close mid-drag that commits.
+  if (qa.runExists()) {
+    qa.drag(qa.plan()); qa.advance(150);
+    escOut(qa); qa.open(); qa.settle();
+    const p1 = qa.plan();
+    qa.drag(p1, { stopAfter: Math.min(2, p1.length - 1) });
+    qa.lua1('PP_NS.UI.Show("team") return 1'); qa.advance(100);
+    qa.w.mouseUp(2, 2); qa.advance(50);
+    qa.lua1('PP_NS.UI.Show("battle") return 1'); qa.settle();
+    const p2 = qa.plan();
+    qa.drag(p2, { stopAfter: Math.min(2, p2.length - 1) });
+    escOut(qa); qa.w.mouseUp(2, 2); qa.advance(50);
+    qa.open(); qa.settle();
+    qa.check(watchdog() === 'none' && healed() === 'none' && flag() === '-V', `ordinary closes and screen switches leave no record (${watchdog()}, ${healed()}, ${flag()})`);
+    if (qa.runExists()) moveEndsIdle('after the ordinary closes');
+  }
+  // The run ends with the flag on (a bounce during its last move): the heal routes to results like any show.
+  if (qa.runExists()) {
+    qa.lua1(`PP_NS.Game.abandonRun(PuzzlesPeonsDB); local f = ${S115}.frame; f:Hide(); f:Show() return 1`);
+    qa.advance(100);
+    qa.check(qa.screen() === 'results' && healed() === 'hiding:shown', `no run left: the heal routes to results (${qa.screen()}, ${healed()})`);
+    clear();
+  }
+  qa.check(qa.lua1('return PuzzlesPeonsDB.inputWatch == nil') === true, 'no record left behind');
 });
 
 // 1.0 (#123): Esc closes one layer at a time. A panel over a screen registers with MainFrame's overlay stack; while one is up

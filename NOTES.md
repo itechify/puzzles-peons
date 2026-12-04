@@ -146,7 +146,7 @@ Open (1.0), the user's calls:
 #55 (2026-11-22): the Candle draw is Gizzik's Prize-o-Matic, a crank machine with a capsule show (art by `tools/art/make_prize.py`). Its five new
 sounds have not been heard; see `docs/CLIENT_CHECKS.md`.
 
-Measured on this tree (1.0, 2026-11-27): `bash scripts/test.sh` passes 1055 Lua tests; `node --test tools/emulator/test/` passes 32; `tools/qa/scenarios.mjs` holds 140
+Measured on this tree (2026-12-03): `bash scripts/test.sh` passes 1058 Lua tests; `node --test tools/emulator/test/` passes 32; `tools/qa/scenarios.mjs` holds 141
 scenarios (`grep -c "^scenario(" tools/qa/scenarios.mjs`); `tools/qa/shots_all.sh` runs 55 sets (the later waves' sets run alone). Recount these when you change them; do not trust this paragraph.
 The integrated review of the wave is `docs/research/critiques/2026-11-21-pad-parity-integration.md` (its fixes are #52).
 
@@ -239,6 +239,17 @@ Not done from the audit: a filter for the contract picker, Heroic results' "x1.5
   fallback, or a press that never reached the board. If it was taken after the reopen, a stuck `S.busy` or `S.hiding` rank first.
   `UI/Screens/Battle/Watchdog.lua` recovers from each (a `noPress` only records) and writes which in `PuzzlesPeonsDB.inputWatch` (`/pp check`
   prints it). Read that record from the next client save before changing the input code.
+  The first client record (2026-11-28 09:27, after a move with floorClear, floorStart and feat, `since` 13.9 s) was `hiding`: the screen's hiding
+  flag on with the window up, busy and the sequencer off, input on (the board itself still took presses then). The battle frame's own OnHide sets
+  that flag and only `Battle.show` cleared it, so a hide and show of the frame or a parent that skips the shell leaves it on, and in the emulator the
+  next move's presentation then never syncs (a dead board until the watchdog's 2 s). That is the likely chain, inferred, not seen. In the emulator
+  every shell path is clean (Esc, combat, UIParent, screen switches, Help, the report, a close mid-drag) in any OnShow/OnHide order, parent or
+  children first, so the client path is unknown. Since 2026-12-03 the screen clears a stale flag itself, a frame after the frame shows again
+  (`hiding:shown`, which redoes `Battle.show` and so also routes a run that ended meanwhile) or as the next move starts (`hiding:present`), and
+  ignores an OnHide that comes while the frame shows (`staleOnHide`). These go to their own slot (`inputWatch.healed`, `healCount`), so they
+  never replace a watchdog record, with a `trail` of the screen's last sixteen shows and hides (four bounces), newest first: time, what, the frame's and its
+  parent's own shown flags (a hide of the frame itself or of something above it), window and UIParent shown, hide reason. `/pp report` prints
+  both slots. Scenario `hiding115`. A heal's trail narrows the path down; it may not name the caller.
 - Save size (#122, `tools/qa/sv_size.lua`, the economy model 45x1): a model player who releases spares saves 42.4 KB at 10 h, 47.5 KB at 20 h and 50.8 KB at 45 h (88 to 91 creatures). One who never releases saves 72.0, 96.1 and 135.4 KB (262, 373 and 585 creatures), and would pass 1,000 creatures at about 95 h (extrapolated).
 - #121: a non-integer `run.floor` throws at `Core/TempleDepths.lua:12` (the report test relies on that corruption). `db.brokenSave` is never pruned, and a second broken save nests inside the first. `W.Safe` uses `pcall`, so the report has the error messages but no stack lines.
 - Battle status chips share one row with the HP bar; with many statuses the bar narrows (a second row needs the board moved).
