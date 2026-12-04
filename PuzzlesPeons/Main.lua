@@ -62,6 +62,10 @@ local function loadSaved()
     if ok and type(db) == "table" then
       db.brokenSave = kept
       adopt(db, events)
+      -- #130: a saved run the core could not read or close was dropped so the rest could load: say so in /pp report.
+      for _, e in ipairs(Game.initErrors or {}) do
+        if ns.ErrorLog then pcall(ns.ErrorLog, e) end
+      end
     else
       -- Leave the saved data exactly as it was read, so a core error can never wipe a profile.
       ns.db = nil

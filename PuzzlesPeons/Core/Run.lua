@@ -551,7 +551,7 @@ function Run.validate(run)
   local stage = ns.Stages.ofRun(run)
   if not stage then return false, "stage" end
   local floors = stage.floors
-  -- A whole floor of this stage (1.5, NaN and the infinities index no floor and used to throw further down).
+  -- A whole floor of this stage: 1.5 or NaN used to get past the range check and throw further down (#130).
   if type(run.floor) ~= "number" or run.floor ~= floor(run.floor) or run.floor < 1 or run.floor > #floors then
     return false, "floor"
   end

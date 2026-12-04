@@ -8,7 +8,8 @@
 //   broken-report  "Copy the error" over it
 //   broken-confirm "Start a new game"'s question
 //   after        the starter screen once the new game has begun
-// On a build before #121 the broken shot still works (the panel without buttons); the rest are skipped.
+// On a build before #121 the broken save loads as a fresh game (those builds replace saved data that is not a table),
+// so the broken shots fail there; the notice and report shots are skipped.
 // The page wraps EditBox text as the client does (the emulator does not), for the report's long lines.
 import { launch } from './shots_harness.mjs';
 

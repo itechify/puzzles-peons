@@ -251,6 +251,28 @@ for (const [name, lua, value] of [['string', '"not a save"', 'not a save'], ['nu
   });
 }
 
+// #130: a saved run whose repair throws costs only that run. The core error is planted (RUN_THROWS: Run.validate throws on
+// a marker the run carries); the save loads, the run is closed as corrupt, and the error reaches the log and the report.
+const RUN_THROWS = ['Core/Run.lua', 'function Run.validate(run)\n',
+  'function Run.validate(run)\n  if type(run) == "table" and run.qaThrow == true then error("QA: a run repair that throws (planted)") end\n'];
+scenario('runDropped', 'a saved run whose repair throws: the save loads without it, and the error is in /pp report', (mk) => {
+  const maker = mk('runDropped-maker');
+  maker.chooseStarter('kobold');
+  maker.startDungeon('elwynn');
+  maker.settle();
+  maker.lua1('PuzzlesPeonsDB.run.qaThrow = true; return 1');
+  maker.w.logout();
+  const qa = mk('runDropped', { savedVariables: maker.store.get(SAVE), mutate: [RUN_THROWS] });
+  qa.check(loadError(qa) == null && qa.lua1('return PP_NS.db ~= nil and PP_NS.db.profile.starter') === 'kobold', 'the save loads, profile and all');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run == nil and PuzzlesPeonsDB.lastResult ~= nil and PuzzlesPeonsDB.lastResult.corrupt == true'), 'the run is closed as corrupt');
+  const logged = qa.lua1('local e = PuzzlesPeonsDB.errors; return e and e[1] and e[1].msg or ""') || '';
+  qa.check(/could not be read/.test(logged) && /planted/.test(logged), `the error is in the error log (${logged})`);
+  qa.open();
+  qa.check(notice(qa), 'the notice strip says something went wrong');
+  qa.check(/could not be read/.test(qa.lua1('return PP_NS.ReportUI.Text()') || ''), '/pp report lists it');
+  qa.w.clearErrors();
+});
+
 scenario('errors', 'caught errors: kept (last five), one notice a session, listed in /pp report', (mk) => {
   const qa = mk('errors');
   qa.chooseStarter('kobold');
