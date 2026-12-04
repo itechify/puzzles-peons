@@ -147,6 +147,75 @@ T.test("init abandons a corrupt run safely and records why", function()
   T.eq(ok.run, copy)
 end)
 
+-- A run the repair cannot read must cost the run, never the whole save: Game.init abandons it like any other corrupt run.
+-- (A save with run.floor = 1.5 used to throw inside the repair, so the profile would not load at all.)
+T.test("init abandons a run whose floor is not a whole floor, and a run whose repair throws", function()
+  -- The repair itself refuses such a floor (without throwing), and still takes a whole one.
+  for _, bad in ipairs({ 1.5, 0 / 0, 1 / 0, -1 / 0 }) do
+    local d = Game.init(nil)
+    Game.chooseStarter(d, "peon"); T.openStages(d.profile)
+    Game.startRun(d, "elwynn", 4)
+    d.run.floor = bad
+    local fine, ok, why = pcall(ns.Run.validate, d.run)
+    T.ok(fine, "validate does not throw on floor " .. tostring(bad) .. ": " .. tostring(ok))
+    T.eq(ok, false, "floor " .. tostring(bad) .. " refused")
+    T.eq(why, "floor")
+  end
+  local whole = Game.init(nil)
+  Game.chooseStarter(whole, "peon"); T.openStages(whole.profile)
+  Game.startRun(whole, "elwynn", 4)
+  whole.run.floor = 1.0
+  T.eq(ns.Run.validate(whole.run), true, "floor 1.0 is a whole floor")
+  for _, bad in ipairs({ 1.5, 0 / 0, 1 / 0, -1 / 0 }) do
+    local d = Game.init(nil)
+    Game.chooseStarter(d, "peon"); T.openStages(d.profile)
+    Game.startRun(d, "elwynn", 4)
+    d.run.earned.xp = 40
+    d.run.floor = bad
+    local ok, err = pcall(Game.init, d)
+    T.ok(ok, "init does not throw on floor " .. tostring(bad) .. ": " .. tostring(err))
+    T.eq(d.run, nil, "the run is gone (floor " .. tostring(bad) .. ")")
+    T.eq(d.lastResult and d.lastResult.corrupt, true, "recorded as corrupt (floor " .. tostring(bad) .. ")")
+    T.eq(d.profile.starter, "peon", "the profile stays")
+    T.eq(#Game.initErrors, 0, "a refused floor is no error")
+  end
+  -- Whatever else in a run makes the repair itself throw: the run is abandoned, the profile loads.
+  local d = Game.init(nil)
+  Game.chooseStarter(d, "kobold"); T.openStages(d.profile)
+  Game.startRun(d, "elwynn", 4)
+  local realValidate = ns.Run.validate
+  ns.Run.validate = function() error("boom") end
+  local ok, err = pcall(Game.init, d)
+  ns.Run.validate = realValidate
+  T.ok(ok, "init does not throw when the run's repair does: " .. tostring(err))
+  T.eq(d.run, nil)
+  T.eq(d.lastResult and d.lastResult.corrupt, true)
+  T.eq(#Game.initErrors, 1)
+  T.ok(tostring(Game.initErrors[1]):find("could not be read", 1, true) and tostring(Game.initErrors[1]):find("boom", 1, true),
+    "the error is kept for the report: " .. tostring(Game.initErrors[1]))
+  -- And if even the abandon throws (the run is too broken to pay out), the run is dropped; it is cleared and claimed first, so it pays at most once.
+  local d2 = Game.init(nil)
+  Game.chooseStarter(d2, "kobold"); T.openStages(d2.profile)
+  Game.startRun(d2, "elwynn", 4)
+  local gold = d2.profile.gold
+  -- The abandon reads run.earned: this one throws on any read.
+  d2.run.earned = setmetatable({}, { __index = function() error("unreadable") end })
+  ns.Run.validate = function() error("boom") end
+  local ok2, err2 = pcall(Game.init, d2)
+  ns.Run.validate = realValidate
+  T.ok(ok2, "init does not throw when the abandon does: " .. tostring(err2))
+  T.eq(d2.run, nil)
+  T.eq(d2.profile.starter, "kobold")
+  T.eq(d2.profile.gold, gold, "no rewards: this abandon threw before paying anything")
+  T.ok(d2.profile.claimed.r1, "the run is claimed, so it can never pay later")
+  T.eq(d2.lastResult, nil, "no result for a run that could not be closed")
+  T.eq(#Game.initErrors, 2, "both errors are kept")
+  T.ok(tostring(Game.initErrors[2]):find("could not be closed", 1, true), tostring(Game.initErrors[2]))
+  -- The next load is clean again.
+  Game.init(d2)
+  T.eq(#Game.initErrors, 0)
+end)
+
 -- A db as the v1 build (HEAD before Revision 1) saved it, mid-run: no pity anywhere, no helper flag,
 -- the Kobold Tunneler still Nature, the Human Peasant still on "More Work?" (an active this build
 -- no longer has), a Mine Skeleton (retired) in the team and a Black Whelp in slot 5.

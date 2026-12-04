@@ -727,15 +727,28 @@ end
 
 ------------------------------------------------------------------------ API
 
--- Migrates and repairs db. A run that cannot be resumed is abandoned safely (rewards guarded).
+-- The errors the last Game.init caught and recovered from (a saved run's repair or abandon that threw), as strings,
+-- for the shell to log (Main.lua, /pp report). Not saved.
+Game.initErrors = {}
+
+-- Migrates and repairs db. A run that cannot be resumed is abandoned safely (rewards guarded). A run costs at most
+-- itself: if its repair throws, it is abandoned like any corrupt run, and if even the abandon throws, the run is
+-- dropped; it is cleared (and claimed) first, so whatever the abandon paid before it threw is paid once, and there is no result.
+-- Either error goes to Game.initErrors.
 function Game.init(db)
+  Game.initErrors = {}
   db = ns.Save.migrate(db)
   if db.run ~= nil then
-    local ok = ns.Run.validate(db.run)
+    local readable, ok = pcall(ns.Run.validate, db.run)
+    if not readable then
+      Game.initErrors[#Game.initErrors + 1] = "the saved run could not be read: " .. tostring(ok)
+      ok = false
+    end
     if ok and db.profile.claimed[db.run.id] then ok = false end
     if not ok then
       local events = {}
-      finishRun(db, "abandoned", events, { corrupt = true })
+      local closed, err = pcall(finishRun, db, "abandoned", events, { corrupt = true })
+      if not closed then Game.initErrors[#Game.initErrors + 1] = "the saved run could not be closed: " .. tostring(err) end
       db.run = nil
     else
       -- A run saved by a build without the book: its current floor counts as met.
