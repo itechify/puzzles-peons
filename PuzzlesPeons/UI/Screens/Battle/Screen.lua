@@ -50,12 +50,13 @@ end
 -- The last few shows and hides of the screen, for the input watchdog's records: "<GetTime> <what> f<frame shown>
 -- c<its parent shown> w<window shown> p<UIParent shown> <UI.hideReason>". The frame's and its parent's own shown flags
 -- tell a hide of the frame itself from a hide further up. The client once left the hiding flag on with the window up
--- (2026-11-28) and the path is still unknown; this is the next record's clue.
-local TRAIL = 8
+-- (2026-11-28) and the path is still unknown; this is the next record's clue. A bounce writes four entries, so 16
+-- keep the last four; /pp report cuts its line from the oldest end.
+local TRAIL = 16
 
 local function bit(f) return (f and f:IsShown()) and "1" or "0" end
 
-local function mark(what)
+local function addMark(what)
   local s = S
   if not s then return end
   local t = s.trail
@@ -65,6 +66,11 @@ local function mark(what)
   t[#t + 1] = string.format("%.1f %s f%s c%s w%s p%s %s", GetTime and GetTime() or 0, what, bit(f), bit(f:GetParent()),
     bit(ns.UI and ns.UI.frame), bit(UIParent), tostring(ui or "-"))
   if #t > TRAIL then table.remove(t, 1) end
+end
+
+-- A diagnostic: it never stops the show or hide it notes.
+local function mark(what)
+  pcall(addMark, what)
 end
 BU.markTrail = mark
 

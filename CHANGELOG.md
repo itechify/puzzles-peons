@@ -5,9 +5,9 @@
 ### Fixes
 
 - A report from the game ([#115](https://github.com/itechify/puzzles-peons/issues/115)) showed the battle screen still
-  marked as closing while the window was open. Left that way, the next move would never hand the board back. The screen
-  now clears that mark when it shows again or when your next move starts, and records how it got there: the battle
-  screen's last few shows and hides. If the board ever stops, `/pp report` includes that list.
+  marked as closing while the window was open. Left that way, the next move could leave the board stuck for a couple of
+  seconds. The screen now clears that mark when it shows again or when your next move starts, and records how it got
+  there: the battle screen's last few shows and hides. If the board ever stops, `/pp report` includes that list.
 
 ## 1.0.0 (2026-11-27)
 

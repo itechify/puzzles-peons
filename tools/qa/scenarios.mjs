@@ -12967,7 +12967,7 @@ scenario('helperactive115', "#115: a borrowed helper's active (Living Flame) aft
     }
     if (!moveTakes(qa, `round ${round}, the move after the active`)) break;
   }
-  const w115 = qa.lua1('local w = PuzzlesPeonsDB.inputWatch; if not w then return "none" end local l = w.last; return w.count .. " " .. l.what .. " | " .. l.state .. " | " .. l.action .. " | " .. l.events .. " | " .. tostring(l.focus)');
+  const w115 = qa.lua1('local w = PuzzlesPeonsDB.inputWatch; if not w then return "none" end local l = w.last or w.healed; return tostring(w.count or w.healCount) .. " " .. tostring(l.what) .. " | " .. tostring(l.state) .. " | " .. tostring(l.action) .. " | " .. tostring(l.events) .. " | " .. tostring(l.focus)');
   qa.check(w115 === 'none', `the input watchdog never had to step in (${w115})`);
   if (qa.runExists()) qa.checkIdle('battle idle after the helper actives');
 });
@@ -13017,7 +13017,7 @@ scenario('watchdog115', '#115: the input watchdog recovers each stuck board stat
     qa.advance(1000);
     qa.check(qa.lua1(`local S = ${S115}; return not S.busy and S.view.inputEnabled and not S.skip:IsShown()`) === true && record() === 'busy',
       `busy timer: put back after 2 s (${record()})`);
-    const st = qa.lua1('local w = PuzzlesPeonsDB.inputWatch; return w and w.last.state or ""');
+    const st = qa.lua1('local w = PuzzlesPeonsDB.inputWatch; return w and w.last and w.last.state or ""');
     qa.check(/busy=1/.test(st) && /in=0/.test(st), `busy timer: the record keeps the state it found (${st})`);
     clear();
     moveTakes(qa, 'busy timer: then a move');
@@ -13028,7 +13028,7 @@ scenario('watchdog115', '#115: the input watchdog recovers each stuck board stat
       f:SetFrameLevel(S.view.frame:GetFrameLevel() + 60); f:EnableMouse(true); PP_OVERLAY = f return 1`);
     const cell = qa.plan()[0];
     for (let k = 0; k < 2; k++) { const xy = pressAt(cell); qa.advance(300); qa.w.mouseUp(xy[0], xy[1]); qa.advance(100); }
-    const focus = qa.lua1('local w = PuzzlesPeonsDB.inputWatch; return w and w.last.focus or ""') || '';
+    const focus = qa.lua1('local w = PuzzlesPeonsDB.inputWatch; return w and w.last and w.last.focus or ""') || '';
     qa.check(record() === 'noPress', `overlay: two presses the board never got are recorded (${record()})`);
     qa.check(/^Frame 3\d\dx3\d\d$/.test(focus), `overlay: the record names the frame that took them (${focus})`);
     qa.lua1('PP_OVERLAY:Hide() PP_OVERLAY = nil return 1');
@@ -13078,7 +13078,7 @@ scenario('watchdog115', '#115: the input watchdog recovers each stuck board stat
     qa.lua1(`${S115}.view:SetInputEnabled(false) return 1`);
     const xy = pressAt(qa.plan()[0]);
     release(xy);
-    const rec = qa.lua1('local w = PuzzlesPeonsDB.inputWatch; local l = w.last; return l.what .. "|" .. l.action .. "|" .. l.events .. "|" .. tostring(w.count) .. "|" .. tostring(l.at ~= nil)');
+    const rec = qa.lua1('local w = PuzzlesPeonsDB.inputWatch; local l = w and w.last; if not l then return "no watchdog record" end return l.what .. "|" .. l.action .. "|" .. l.events .. "|" .. tostring(w.count) .. "|" .. tostring(l.at ~= nil)');
     qa.check(/^refused:input\|active 6 helper\|active(,|\|)/.test(rec) && /\|1\|true$/.test(rec), `record: what, the helper's active and its events, the count and the time (${rec})`);
     const chat0 = qa.w.getChat().length;
     qa.w.runSlash('/pp check');

@@ -247,7 +247,7 @@ Not done from the audit: a filter for the contract picker, Heroic results' "x1.5
   children first, so the client path is unknown. Since 2026-12-03 the screen clears a stale flag itself, a frame after the frame shows again
   (`hiding:shown`, which redoes `Battle.show` and so also routes a run that ended meanwhile) or as the next move starts (`hiding:present`), and
   ignores an OnHide that comes while the frame shows (`staleOnHide`). These go to their own slot (`inputWatch.healed`, `healCount`), so they
-  never replace a watchdog record, with a `trail` of the screen's last eight shows and hides, newest first: time, what, the frame's and its
+  never replace a watchdog record, with a `trail` of the screen's last sixteen shows and hides (four bounces), newest first: time, what, the frame's and its
   parent's own shown flags (a hide of the frame itself or of something above it), window and UIParent shown, hide reason. `/pp report` prints
   both slots. Scenario `hiding115`. A heal's trail narrows the path down; it may not name the caller.
 - Save size (#122, `tools/qa/sv_size.lua`, the economy model 45x1): a model player who releases spares saves 42.4 KB at 10 h, 47.5 KB at 20 h and 50.8 KB at 45 h (88 to 91 creatures). One who never releases saves 72.0, 96.1 and 135.4 KB (262, 373 and 585 creatures), and would pass 1,000 creatures at about 95 h (extrapolated).
